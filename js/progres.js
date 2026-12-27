@@ -50,6 +50,7 @@ export const DEFIS = [
   { id: 'or', t: 'Une médaille d’or', n: 1, xp: 3000, f: med(3) },
   { id: 'norm', t: 'Une médaille en Normal ou Difficile', n: 1, xp: 3500, f: (g) => (g.level === 'facile' ? 0 : med(1)(g)) },
   { id: 'cinq', t: '6 animaux d’affilée', n: 1, xp: 3000, f: serie(6) },
+  { id: 'belles5', t: '5 belles balles de suite', n: 5, xp: 2500, f: (g) => g.bellesMax || 0 },
   { id: 'sang100', t: 'Faire bouler 100 sangliers', n: 100, cum: 1, xp: 6000, f: (g) => nb(g, noir) },
   { id: 'leg5', t: '5 animaux de légende', n: 5, cum: 1, xp: 6000, f: (g) => nb(g, (l) => l.legende) },
 ];

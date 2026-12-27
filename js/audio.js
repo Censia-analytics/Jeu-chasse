@@ -1,6 +1,15 @@
 // Tous les sons sont synthétisés : aucun fichier audio.
 let A = null, master, wet, sfx, amb, mus, noiseB, rev;
 const now = () => A.currentTime, rnd = (a, b) => a + Math.random() * (b - a);
+const clamp01 = (x) => Math.max(0, Math.min(1, x)), SAT = Float32Array.from({ length: 1025 }, (_, i) => Math.tanh((i / 512 - 1) * 1.6) / Math.tanh(1.6));
+// un caractère par calibre. claque : hauteur du claquement ; sec : sa force ; souffle, corps : hauteur du souffle et du coup ; gras : saturation ; long : durée ; lourd : seconde poussée
+const TIR = {
+  c243: { claque: 5200, sec: 1.15, souffle: 6200, corps: 210, gras: .75, long: .55, lourd: 0, salle: .7, vol: .78, echo: [[.30, .30, 1900, .5]] },
+  c7: { claque: 3700, sec: 1, souffle: 4600, corps: 160, gras: 1, long: .85, lourd: 0, salle: 1, vol: .95, echo: [[.34, .48, 1400, .9], [.78, .26, 800, 1.2]] },
+  c300: { claque: 4300, sec: 1.5, souffle: 5400, corps: 150, gras: 1.5, long: 1, lourd: .2, salle: 1.2, vol: 1.08, echo: [[.30, .62, 1700, 1.0], [.66, .42, 1100, 1.2], [1.15, .20, 700, 1.3]] },
+  c93: { claque: 2100, sec: .55, souffle: 2500, corps: 118, gras: 1.5, long: 1.25, lourd: .5, salle: 1.1, vol: 1.0, echo: [[.40, .55, 850, 1.2], [.92, .34, 520, 1.5]] },
+  c375: { claque: 2700, sec: 1.05, souffle: 3000, corps: 96, gras: 2.3, long: 1.6, lourd: 1, salle: 1.7, vol: 1.0, echo: [[.36, .85, 1000, 1.5], [.85, .65, 700, 1.8], [1.5, .45, 480, 2.2], [2.4, .25, 340, 2.6]] },
+};
 export const audio = {
   on: true, listenerYaw: 0,
   start() {
@@ -25,12 +34,22 @@ export const audio = {
   },
   noise(o, t, dur, type, f0, f1, vol, q = 1, atk = .002) { const s = A.createBufferSource(); s.buffer = noiseB; s.loop = true; s.playbackRate.value = rnd(.9, 1.1); const f = A.createBiquadFilter(); f.type = type; f.Q.value = q; f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + dur); const g = A.createGain(); g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(vol, t + atk); g.gain.exponentialRampToValueAtTime(.0001, t + dur); s.connect(f); f.connect(g); g.connect(o); s.start(t, Math.random() * 2); s.stop(t + dur + .05); },
   tone(o, t, dur, type, f0, f1, vol, atk = .004) { const s = A.createOscillator(); s.type = type; s.frequency.setValueAtTime(f0, t); s.frequency.exponentialRampToValueAtTime(Math.max(10, f1), t + dur); const g = A.createGain(); g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(vol, t + atk); g.gain.exponentialRampToValueAtTime(.0001, t + dur); s.connect(g); g.connect(o); s.start(t); s.stop(t + dur + .05); return s; },
-  shot(k = 'gaspard', az = null, d = 0) {
-    if (!A) return; const t = now(), o = this.out(az, d, d ? 1.2 : 1.5, d ? .9 : 1.15), b = typeof k === 'number' ? k : k === 'gaspard' ? .82 : k === 'aymar' ? 1.15 : 1; if (!d) this.tone(o, t, .42, 'sine', 92 * b, 24, 1.5 / b, .002);
-    if (!d) this.noise(o, t, .05, 'highpass', 2600, 900, 1.5, .5, .0006); this.noise(o, t, .32, 'lowpass', 5200 * b, 160, 1.5, .7, .001); this.noise(o, t + .012, .9, 'lowpass', 900, 70, .8, .6, .004); this.tone(o, t, .28, 'sine', 150 * b, 34, 1.5, .001);
-    const e = this.out(az === null ? rnd(-1, 1) : az, 70, 2.2, .8); this.noise(e, t + .34, 1.2, 'lowpass', 1300, 120, .55, .7, .05); this.noise(e, t + .78, 1.5, 'lowpass', 700, 90, .32, .7, .12);
+  /** Coup de feu. k : calibre (voir TIR) ; loin : arme d'un voisin ; arme : mécanique ; dbl : canons courts de l'express */
+  shot(k = 'c7', az = null, d = 0, arme = '', dbl = false) {
+    if (!A) return; const T = TIR[k] || TIR.c7, t = now(), vol = (d ? .9 : 1.1) * T.vol, o = this.out(az, d, (d ? 1.2 : 1.1) * T.salle, vol), g = A.createGain(), sat = A.createWaveShaper(); g.gain.value = T.gras; sat.curve = SAT; sat.oversample = '2x'; const hp = A.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = T.lourd >= .5 ? 125 : 80; hp.Q.value = .5; g.connect(sat); sat.connect(hp); hp.connect(o); // les tout petits haut-parleurs vivent au-dessus de 200 Hz : le grave leur arrive par ses harmoniques
+    const f = dbl ? 1.12 : arme === 'aymar' ? 1.06 : 1, L = T.long * (dbl ? .9 : 1);
+    // claquement sec de la balle, puis souffle de la bouche, puis coup de poitrine
+    this.noise(o, t, .012 + .010 * T.sec, 'highpass', T.claque * f, T.claque * .5, 1.7 * T.sec, .6, .0004); this.noise(o, t + .006, .07, 'bandpass', T.claque * .62, T.claque * .22, .9 * T.sec, .8, .0008);
+    this.noise(g, t, .20 * L, 'lowpass', T.souffle * f, 180, 1.25, .8, .001); this.noise(g, t + .010, .62 * L, 'lowpass', T.souffle * .20, 75, .75, .7, .004);
+    this.tone(g, t, .22 * L, 'triangle', T.corps * 1.9 * f, T.corps * .55, 1.0, .001); this.tone(g, t + .004, .38 * L, 'sine', T.corps * f, T.corps * .30, 1.2, .002);
+    this.tone(g, t, .16 * L, 'sawtooth', T.corps * 3.1 * f, T.corps * 1.1, .30, .0015);
+    if (T.lourd) { // deuxième poussée, grave et longue
+      this.tone(g, t + .045, .75, 'triangle', T.corps * 1.15, 38, 1.0 * T.lourd, .012); this.noise(g, t + .05, .95, 'lowpass', 760, 110, 1.15 * T.lourd, .9, .02); this.noise(o, t + .10, 1.9, 'lowpass', 260, 60, .9 * T.lourd, .8, .10); this.tone(o, t + .02, .5, 'triangle', 262, 208, .34 * T.lourd, .004);
+    }
+    // l'écho revient des lisières, plus long et plus sourd avec les gros calibres
+    T.echo.forEach(([dt, v, fr, dur], i) => { const e = this.out(az === null ? (i % 2 ? .8 : -.8) + rnd(-.3, .3) : az, 60, 1.8, .85 * vol); this.noise(e, t + dt * rnd(.95, 1.05), dur, 'lowpass', fr, 95, v, .7, .03 + .03 * i); });
   },
-  bolt(k) { if (!A) return; const t = now(), o = this.out(null, 0, .12, .8); const c = (dt, f, v) => { this.noise(o, t + dt, .035, 'bandpass', f, f * .7, v, 5, .0008); this.tone(o, t + dt, .03, 'square', f * .52, f * .4, v * .10, .0005); };
+  bolt(k, m = 1) { if (!A) return; const t = now(), o = this.out(null, 0, .12, .65 + .15 * m); const c = (dt, f, v) => { dt *= m; f /= m * m; this.noise(o, t + dt, .035, 'bandpass', f, f * .7, v, 5, .0008); this.tone(o, t + dt, .03, 'square', f * .52, f * .4, v * .10, .0005); };
     if (k === 'aymar') { c(.03, 3000, .7); c(.09, 2200, .8); } else if (k === 'thibault') { c(.16, 2700, .7); this.noise(o, t + .20, .09, 'bandpass', 3600, 4800, .14, 3, .02); c(.33, 2300, .9); c(.37, 3500, .4); } else { c(.22, 2100, .8); this.noise(o, t + .28, .14, 'bandpass', 2800, 4200, .16, 3, .03); c(.45, 1800, .7); this.noise(o, t + .62, .13, 'bandpass', 4200, 2600, .16, 3, .03); c(.78, 2000, .9); c(.88, 3000, .5); }
     this.tone(o, t + (k === 'aymar' ? .5 : .62), .25, 'triangle', 5200, 4900, .05); this.tone(o, t + (k === 'aymar' ? .62 : .8), .16, 'triangle', 5600, 5300, .035); },
   load() { if (!A) return; const t = now(), o = this.out(null, 0, .1, .7); for (let i = 0; i < 3; i++) this.noise(o, t + .1 + i * .24, .05, 'bandpass', 1500 + i * 150, 1100, .6, 4); this.noise(o, t + .95, .05, 'bandpass', 2300, 1700, 1, 4); },
@@ -38,7 +57,13 @@ export const audio = {
   /** corps lourd qui retombe : v de 0 à 1 */
   thud(az, d, v = 1, big = false) { if (!A) return; const t = now(), o = this.out(az, d * .6, .5, 1.5 * v), k = big ? .8 : 1.15; this.tone(o, t, .26, 'sine', 105 * k, 34 * k, 1.5, .003); this.noise(o, t, .13, 'lowpass', 1100 * k, 140, 1.1, .7); this.noise(o, t + .03, .42, 'bandpass', 3200, 1300, .32, .7, .03); },
   /** la balle arrive : claquement mat, plus ou moins sourd selon la zone */
-  smack(az, d, zone) { if (!A) return; const t = now() + Math.min(.12, d / 900), o = this.out(az, d * .45, .7, 1.7), os = zone === 'tete' || zone === 'epaule' || zone === 'colonne' || zone === 'patte'; if (os) { this.noise(o, t, .045, 'bandpass', 3400, 1500, 1.7, 2.2, .0006); this.tone(o, t, .07, 'triangle', 700, 240, .7, .0008); } if (zone === 'corps') { this.noise(o, t, .24, 'lowpass', 620, 90, 1.9, 1); this.tone(o, t, .30, 'sine', 95, 38, 1.6, .003); } else { this.noise(o, t, .15, 'lowpass', 1300, 120, 1.6, .9, .001); this.tone(o, t, .20, 'sine', 170, 46, 1.7, .002); } },
+  smack(az, d, zone, q = 1, p = 1) {
+    if (!A) return; const t = now() + Math.min(.12, d / 900), k = clamp01(.55 + .3 * p), o = this.out(az, d * (q ? .32 : .5), q ? .5 : .8, (q ? 1.7 + .25 * q : 1.0) * (.75 + .3 * k)), os = zone === 'tete' || zone === 'epaule' || zone === 'colonne' || zone === 'patte';
+    if (os) { this.noise(o, t, .045, 'bandpass', 3400, 1500, 1.7, 2.2, .0006); this.tone(o, t, .07, 'triangle', 700, 240, .7, .0008); }
+    if (!q) { this.noise(o, t, .20, 'lowpass', 560, 90, 1.5, 1); this.tone(o, t, .22, 'sine', 100, 42, 1.0, .003); return; } // mou et sourd
+    // pleine cible : un claquement net, puis le poids
+    this.noise(o, t, .022, 'bandpass', 2600, 1300, 1.8, 1.3, .0005); this.noise(o, t, .15, 'lowpass', 1500, 120, 1.7, .9, .001); this.tone(o, t, .24 + .1 * p, 'triangle', 230 - 40 * p, 48, 1.5, .001); if (q > 1) { this.tone(o, t + .055, .30, 'triangle', 150, 44, 1.5, .002); this.noise(o, t + .055, .16, 'lowpass', 900, 110, 1.2, .8, .002); }
+  },
   /** enchaînement : la phrase monte d'un cran à chaque animal */
   chain(n) { if (!A) return; const t = now(); this.tone(this.out(null, 0, .2, .8), t, .3, 'sine', 90, 40, .7 + .08 * Math.min(4, n), .003); },
   rumble(az, d) { if (!A) return; const o = this.out(az, d * .5, .4, 1.2), t = now(); for (let i = 0; i < 46; i++) { const q = t + i * .085 + rnd(0, .05); this.tone(o, q, .10, 'sine', rnd(60, 95), 32, .5 * Math.sin(Math.PI * (i + 1) / 48), .003); } this.noise(o, t, 4, 'lowpass', 240, 160, .35, .7, 1.2); },

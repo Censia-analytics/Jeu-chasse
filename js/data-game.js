@@ -14,13 +14,14 @@ export const RIFLES = {
   semi: { nom: 'Semi-auto', bio: 'Trois balles presque d’affilée. Elle bouge un peu plus.', mag: 3, cycle: .26, reload: 1.35, sway: 1.2, mod: 'aymar' },
   express: { nom: 'Express', bio: 'Deux canons, deux balles, l’élégance du doublé.', mag: 2, cycle: .10, reload: 1.0, sway: .95, mod: 'gaspard', dbl: true },
 };
-// v : vitesse ; p : puissance d'arrêt ; kick : recul ; son : hauteur du coup de feu
+// v : vitesse ; p : puissance d'arrêt ; kick : recul ; ret : retour en ligne ; cyc : durée du cycle ; peur : affolement au coup de feu ; perce : chance de traverser (2 : traverse tout) ;
+// poids : arme plus ou moins stable ; moins : cartouches en moins ; son : profil du coup de feu dans audio.js ; st : barres de l'armurerie (puissance, vitesse, recul)
 export const CALIBRES = {
-  c243: { nom: '.243', bio: '.243 Win. Très tendu, presque pas de recul. Il faut bien placer sa balle.', v: 1.15, p: .62, kick: .55, son: 1.35, st: 1 },
-  c7: { nom: '7 × 64', bio: '7 × 64. Tendu et polyvalent, le calibre à tout faire.', v: 1.08, p: .88, kick: .8, son: 1.12, st: 2 },
-  c300: { nom: '.300', bio: '.300 Win Mag. Rapide et puissant, il secoue.', v: 1.1, p: 1.12, kick: 1.1, son: .98, st: 3 },
-  c93: { nom: '9,3', bio: '9,3 × 62. Grosse balle lourde, elle couche net.', v: .9, p: 1.32, kick: 1.15, son: .82, st: 4 },
-  c375: { nom: '.375', bio: '.375 H&H. Le calibre africain. Il renverse tout, et vous avec.', v: .92, p: 1.7, kick: 1.6, son: .7, st: 5 },
+  c243: { nom: '.243', bio: '.243 Win. Très rapide, aucun recul, on enchaîne. Mais mal placée, elle ne pardonne pas.', v: 1.30, p: .55, kick: .35, ret: 9.5, cyc: .85, peur: .3, perce: 0, poids: .9, son: 'c243', st: [1, 5, 1] },
+  c7: { nom: '7 × 64', bio: '7 × 64. Tendue et polyvalente, le calibre à tout faire.', v: 1.10, p: .88, kick: .8, ret: 6.8, cyc: 1, peur: .5, perce: .35, poids: 1, son: 'c7', st: [2, 4, 2] },
+  c300: { nom: '.300', bio: '.300 Win Mag. Rapide et puissante, elle claque et elle secoue.', v: 1.22, p: 1.15, kick: 1.25, ret: 5.6, cyc: 1.06, peur: .65, perce: .7, poids: 1.05, son: 'c300', st: [3, 5, 4] },
+  c93: { nom: '9,3', bio: '9,3 × 62. Grosse balle lente et lourde : elle pousse et elle couche. Prenez de l’avance.', v: .82, p: 1.40, kick: 1.15, ret: 5.4, cyc: 1.1, peur: .55, perce: .85, poids: 1.05, son: 'c93', st: [4, 2, 3] },
+  c375: { nom: '.375', bio: '.375 H&H. La grande africaine, rare en France. Elle traverse, elle renverse, et toute la forêt l’entend. Une balle de moins.', v: .90, p: 1.95, kick: 2.1, ret: 3.8, cyc: 1.3, peur: .95, perce: 2, poids: 1.15, moins: 1, son: 'c375', st: [5, 3, 5] },
 };
 export const OPTIQUES = {
   libre: { nom: 'Libre', bio: 'Guidon et hausse. Tout le paysage, aucun écran entre lui et vous.', zoom: 1.3, st: 1 },

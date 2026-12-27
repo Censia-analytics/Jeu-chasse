@@ -1,7 +1,7 @@
 // Écrans, commandes et boucle de jeu.
 import * as THREE from 'three';
 import { Engine } from './engine.js';
-import { World, QUAL, loadTextures, EYE } from './world.js';
+import { World, QUAL, MOODS, loadTextures, EYE } from './world.js';
 import { Game } from './game.js';
 import { Creature, ajouter } from './creatures.js';
 import { setEnv } from './people.js';
@@ -26,7 +26,7 @@ const keys = Object.keys(HUNTERS);
 function drawHunter() { const h = HUNTERS[keys[hi]]; game.sel = hi; $('hnom').textContent = h.nom; $('htit').textContent = h.titre; $('hbio').textContent = h.bio; $('harm').textContent = h.arme; $('hst').innerHTML = Object.entries(h.st).map(([k, v]) => `<div><b>${k}</b><i>${[1, 2, 3, 4, 5].map((n) => `<u class="${n <= v ? 'x' : ''}"></u>`).join('')}</i></div>`).join(''); dots($('hd'), 3, hi); $('hgo').textContent = `Partir avec ${h.nom}`; store.set('h', hi); }
 const brac = (o) => Object.entries(o).map(([k, n]) => `<span data-q="${k}" class="${n ? '' : 'no'}"><img alt="${QN[k]}" src="${icons[k]}">${n}</span>`).join('');
 const medal = (h, s) => (s >= h.or ? 'or' : s >= h.argent ? 'argent' : s >= h.bronze ? 'bronze' : ''); const MN = { or: 'Médaille d’or', argent: 'Médaille d’argent', bronze: 'Médaille de bronze' };
-const ROM = ['sologne', 'monteria', 'savane'], LN = { sologne: 'Sologne', monteria: 'Montería', savane: 'Botswana' }, lieuDe = (h) => h.lieu || 'sologne', ORD = ROM.flatMap((l) => HUNTS.map((h, k) => k).filter((k) => lieuDe(HUNTS[k]) === l));
+const ROM = ['sologne', 'monteria', 'savane'], LN = { sologne: 'Sologne', monteria: 'Montería', savane: 'Botswana' }, lieuDe = (h) => h.lieu || 'sologne', ORD = ROM.flatMap((l) => HUNTS.map((h, k) => k).filter((k) => lieuDe(HUNTS[k]) === l).sort((a, b) => (HUNTS[a].rang ?? a) - (HUNTS[b].rang ?? b)));
 const barre = (de, a = de) => `<i class="xp"><u style="--a:${de * 100}%;--b:${a * 100}%"></u></i>`;
 const ligneDefi = (d, v, cl = '') => `<li class="${v >= d.n ? 'ok' : ''} ${cl}"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M7.500 12.500l3 3 6-7"/></svg><span>${d.t}</span>${d.n > 1 ? `<b>${v}/${d.n}</b>` : ''}</li>`;
 function drawGrade() { const i = prog.grade(); $('gnom').textContent = GRADES[i].nom; $('gbar').innerHTML = barre(prog.part()); $('gnum').textContent = i + 1; }
@@ -57,11 +57,11 @@ const CAD = '<svg viewBox="0 0 24 24"><rect x="6" y="11" width="12" height="9" r
 $('arfin').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; const id = b.dataset.f; audio.tick(); if (!prog.ouvert('fin', id)) { const i = prog.gradeDe('fin', id); $('arbio').textContent = `${FINIS[id].nom} : à gagner au grade ${i + 1}, ${GRADES[i].nom}.`; return; } prog.s.fin = id; prog.save(); game.fini = FINIS[id]; drawArms(); $('arbio').textContent = `Finition ${FINIS[id].nom.toLowerCase()}.`; game.showArm(); };
 const toArms = () => fade(() => { game.arme = arme(); game.arms(); drawArms(); show('arms'); });
 const LEG = [...new Set(Object.values(LEGENDES).flat())];
-const pickLegend = () => { if (/^(noires|lune|jabalies)$/.test(HUNTS[mi].id)) return Math.random() < .5 ? 'monstre' : null; const LEG = LEGENDES[HUNTS[mi].lieu || 'sologne']; const n = store.get('sansleg', 0), seen = store.get('legendes', {}); if (Math.random() < .3 + n * .25) { store.set('sansleg', 0); const L = LEG.filter((k) => !seen[k]); return (L.length ? L : LEG)[Math.random() * (L.length || LEG.length) | 0]; } store.set('sansleg', n + 1); return null; };
+const pickLegend = () => { if (/^(noires|lune|jabalies|saut|plaine)$/.test(HUNTS[mi].id)) return Math.random() < .5 ? 'monstre' : null; const LEG = LEGENDES[HUNTS[mi].lieu || 'sologne']; const n = store.get('sansleg', 0), seen = store.get('legendes', {}); if (Math.random() < .3 + n * .25) { store.set('sansleg', 0); const L = LEG.filter((k) => !seen[k]); return (L.length ? L : LEG)[Math.random() * (L.length || LEG.length) | 0]; } store.set('sansleg', n + 1); return null; };
 let afP = null; // les animaux d'Afrique ne sont chargés qu'au besoin
 const afrique = () => afP ||= import('./data-afrique.js').then((m) => { ajouter(m.default); makeIcons(ICO_AF); Object.assign(ICO, ICO_AF); }).catch((e) => { afP = null; throw e; });
 const ROUTE = { monteria: 'En route pour la Sierra Morena…', savane: 'En route pour le Botswana…', sologne: 'Retour en Sologne…' };
-const toHunts = (d = 0) => fade(async () => { stopRecap(); mi = ORD[(ORD.indexOf(mi) + d + ORD.length) % ORD.length]; const l = lieuDe(HUNTS[mi]); if (l !== world.lieu) { $('fade').textContent = ROUTE[l]; await wait(60); } if (l === 'savane') try { await afrique(); } catch { mi = 0; } game.clear(); game.mode = 'hunts'; world.setMood(HUNTS[mi].mood); $('fade').textContent = ''; drawHunt(); show('hunts'); });
+const toHunts = (d = 0) => fade(async () => { stopRecap(); mi = ORD[(ORD.indexOf(mi) + d + ORD.length) % ORD.length]; const l = lieuDe(HUNTS[mi]), rt = HUNTS[mi].route; if (l !== world.pays || (rt && !world.lieux[MOODS[HUNTS[mi].mood].lieu])) { $('fade').textContent = rt || ROUTE[l]; await wait(60); } if (l === 'savane') try { await afrique(); } catch { mi = 0; } game.clear(); game.mode = 'hunts'; world.setMood(HUNTS[mi].mood); $('fade').textContent = ''; drawHunt(); show('hunts'); });
 const play = () => { stopRecap(); audio.start(); audio.stopTheme(); store.set('mi', mi); return fade(async () => { if (HUNTS[mi].lieu === 'savane') await afrique(); if ($('hud').classList.contains('cine')) ui.cine(false); game.level = niv; game.arme = arme(); game.legend = game.forceLegend || pickLegend(); game.start(HUNTS[mi], keys[hi]); show('hud'); }); };
 
 // ---------- interface pendant la traque
@@ -86,7 +86,7 @@ const ui = {
     const br = Math.round(g.breath / g.H.breath * 100); if (br !== this.br) { this.br = br; $('bb').querySelector('.p').setAttribute('stroke-dasharray', `${br} 100`); }
     // boussole : secteur de tir, angles interdits, gibier repéré
     const c = $('cmp'), k = Math.min(2, devicePixelRatio), w = c.clientWidth, h = c.clientHeight; if (c.width !== Math.round(w * k)) { c.width = Math.round(w * k); c.height = Math.round(h * k); } cx.setTransform(k, 0, 0, k, 0, 0); cx.clearRect(0, 0, w, h); const sp = 100 * D, X = (a) => w / 2 + a / sp * w * .5 * 1.0, yw = -g.yaw; cx.fillStyle = 'rgba(8,12,9,.42)'; cx.fillRect(0, 13, w, 10); cx.fillStyle = 'rgba(255,86,48,.85)'; for (const s of [-1, 1]) { const a = X(s * 60 * D - yw), b = X(s * 190 * D - yw); cx.fillRect(Math.min(a, b), 13, Math.abs(b - a), 10); } cx.fillStyle = 'rgba(246,241,230,.75)'; for (let a = -60; a <= 60; a += 15) { const x = X(a * D - yw); cx.fillRect(x - .75, a % 30 ? 17 : 13, 1.5, a % 30 ? 6 : 10); }
-    for (const a of run) if (a.state === 'run' && a.d < 125) { const x = Math.max(5, Math.min(w - 5, X(a.az2))); cx.fillStyle = a.S.interdit ? '#9fb2a6' : '#ffd25a'; cx.beginPath(); cx.arc(x, 18, a.S.legende ? 7 : 4.5, 0, 7); cx.fill(); } cx.fillStyle = '#fff'; cx.beginPath(); cx.moveTo(w / 2 - 6, 4); cx.lineTo(w / 2 + 6, 4); cx.lineTo(w / 2, 12); cx.fill();
+    for (const a of run) if (a.state === 'run' && a.d < Math.max(125, g.loin)) { const x = Math.max(5, Math.min(w - 5, X(a.az2))); cx.fillStyle = a.S.interdit ? '#9fb2a6' : '#ffd25a'; cx.beginPath(); cx.arc(x, 18, a.S.legende ? 7 : 4.5, 0, 7); cx.fill(); } cx.fillStyle = '#fff'; cx.beginPath(); cx.moveTo(w / 2 - 6, 4); cx.lineTo(w / 2 + 6, 4); cx.lineTo(w / 2, 12); cx.fill();
     const hf = Math.atan(Math.tan(g.cam.fov * D / 2) * g.cam.aspect); let L = null, R = null; if (!g.over) for (const a of run) if (a.state === 'run' && !a.S.chien) { if (a.az2 < -hf && (!L || a.az2 > L.az2)) L = a; if (a.az2 > hf && (!R || a.az2 < R.az2)) R = a; } for (const [el, a] of [[$('arrL'), L], [$('arrR'), R]]) { el.style.opacity = a ? 1 : 0; if (a) { const s = icons[iconOf(a.key)]; const im = el.querySelector('img'); if (im.src !== s) im.src = s; } }
   },
   finished(g) { results(g); },

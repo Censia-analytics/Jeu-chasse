@@ -1,7 +1,7 @@
 // La battue : animaux, tir, balistique, règles de sécurité, balle au ralenti, tableau de chasse.
 import * as THREE from 'three';
 import { U, patch, clamp, lerp, smooth, NOISE, FOGFN } from './fx.js';
-import { EYE, TZ, POND, lieu, height, slope, openness, inPond, alleeX, allee3, getTex } from './world.js';
+import { EYE, TZ, POND, lieu, height, slope, openness, inPond, alleeX, getTex } from './world.js';
 import { Creature, SPEC } from './creatures.js';
 import { Person, makeViewModel, makeRifle } from './people.js';
 import { HUNTERS, SPECIES, HUNTS, LEVELS, RIFLES, CALIBRES, OPTIQUES, ZONES } from './data-game.js';
@@ -86,12 +86,11 @@ export class Animal {
     for (const q of this.nb) { const dx = x - q[0], dz = z - q[1], d = Math.hypot(dx, dz), m = 1.35 + q[2]; if (d < m) { const cr = t.x * dz - t.z * dx, sg = cr >= 0 ? 1 : -1; const k = Math.sqrt(m * m - Math.min(m, d) ** 2) * 0 + (m - Math.abs(cr)) * smooth(m, m * .2, Math.abs(t.x * dx + t.z * dz)); sx += -t.z * sg * k; sz += t.x * sg * k; } }
     this.ax = lerp(this.ax || 0, sx, 1 - Math.exp(-dt * 7)); this.az = lerp(this.az || 0, sz, 1 - Math.exp(-dt * 7)); x += this.ax; z += this.az;
     const water = inPond(x, z, .98), y0 = water ? POND.y - .28 : height(x, z);
-    let dy = 0, cab = 0; if (lieu === 'layon') { const o = 5.2 - allee3(x, z); if (this.v > 2 && o > -.5 && !(this.oa > -.5) && this.oa !== undefined) this.bond = this.s; this.oa = o; if (this.bond !== undefined) { const k = (this.s - this.bond) / (3.4 + .25 * this.v); if (k < 1) { const H = .55 + .5 * Math.min(1, this.S.scale); dy = H * Math.sin(k * Math.PI); cab = .34 * Math.cos(k * Math.PI); } } } // le saut de l'allée
-    if (dt > 1e-6 && this.head !== null) this.vel.set((x - this.pos.x) / dt, 0, (z - this.pos.z) / dt); this.air = dy > .12; const y = y0 + dy; this.pos.set(x, y, z);
-    const h = Math.atan2(-t.z, t.x); if (this.head === null) this.head = h; const dh = wrap(h - this.head); this.head += dh * (1 - Math.exp(-dt * 8)); r.position.copy(this.pos); r.rotation.y = this.head + (this.hit ? Math.sin(this.s) * .06 : 0); c.lean = clamp(-dh * 1.2, -.2, .2); this.incline(dt, 0); if (cab) r.rotation.z += (cab - (this.cab || 0)); this.cab = cab;
+    if (dt > 1e-6 && this.head !== null) this.vel.set((x - this.pos.x) / dt, 0, (z - this.pos.z) / dt); this.pos.set(x, y0, z);
+    const h = Math.atan2(-t.z, t.x); if (this.head === null) this.head = h; const dh = wrap(h - this.head); this.head += dh * (1 - Math.exp(-dt * 8)); r.position.copy(this.pos); r.rotation.y = this.head + (this.hit ? Math.sin(this.s) * .06 : 0); c.lean = clamp(-dh * 1.2, -.2, .2); this.incline(dt, 0);
     r.visible = this.s > 0; c.update(dt, this.v);
     const [az, d] = this.G.rel(this.pos), big = this.S.scale * SPEC[this.S.kind].h > .8; this.az2 = az; this.d = d;
-    if (r.visible && this.v > 1 && dy < .1) { this.stepT -= dt * (c.g.duty < .5 ? 1 : .6); if (this.stepT < 0) { this.stepT = c.g.T * SPEC[this.S.kind].T * .5; if (water) { audio.splash(az, d); this.G.ripple(x, z); this.G.fx.burst(this.pos, 'water', 5); } else { if (this.S.scale > .5) audio.step(az, d, big, this.G.snow); if (d < 60 && Math.random() < .6) this.G.fx.add({ x, y: y + .1, z, vx: rnd(-1, 1), vy: rnd(.5, 1.8), vz: rnd(-1, 1), g: 4, drag: 1, life: .8, s0: .08, s1: .08, k: 1, r: this.G.snow ? .8 : .34, gr: this.G.snow ? .85 : .19, b: this.G.snow ? .9 : .06, vr: 6 }); } } }
+    if (r.visible && this.v > 1) { this.stepT -= dt * (c.g.duty < .5 ? 1 : .6); if (this.stepT < 0) { this.stepT = c.g.T * SPEC[this.S.kind].T * .5; if (water) { audio.splash(az, d); this.G.ripple(x, z); this.G.fx.burst(this.pos, 'water', 5); } else { if (this.S.scale > .5) audio.step(az, d, big, this.G.snow); if (d < 60 && Math.random() < .6) this.G.fx.add({ x, y: y0 + .1, z, vx: rnd(-1, 1), vy: rnd(.5, 1.8), vz: rnd(-1, 1), g: 4, drag: 1, life: .8, s0: .08, s1: .08, k: 1, r: this.G.snow ? .8 : .34, gr: this.G.snow ? .85 : .19, b: this.G.snow ? .9 : .06, vr: 6 }); } } }
     if (this.S.chien && r.visible) { this.bk = (this.bk ?? .5) - dt; if (this.bk < 0) { this.bk = rnd(.7, 1.7); audio.bark(az, d, rnd(.9, 1.1)); } }
   }
   /** Suit la pente du sol, en long ; et en travers quand il est couché. */
@@ -111,19 +110,16 @@ export class Animal {
     for (const [n1, n2, j1, j2, hind] of [['FUL', 'FCL', 'S', 'K'], ['FUR', 'FCR', 'S', 'K'], ['HUL', 'HCL', 'HS', 'HK', 1], ['HUR', 'HCR', 'HS', 'HK', 1]]) { at(n1, P); at(n2, Q); for (const u of [.35, .65, 1]) { q = sph(lerp(P.x, Q.x, u), lerp(P.y, Q.y, u), lerp(P.z, Q.z, u), w * .30); if (q) return { t: q.t, zone: u < .5 ? (hind ? 'arriere' : 'epaule') : 'patte', hind, d: q.d, x: lerp(J[j1][0], J[j2][0], u) + q.qx, y: lerp(J[j1][1], J[j2][1], u) + q.qy }; } }
     return null;
   }
-  /** Mort : roulé-boulé si l'animal courait, sinon il s'affaisse sur place. */
+  /** Mort : la physique du corps (chute.js) mène, on ajoute ici le bruit, la terre et les feuilles. */
   fall(dt) {
-    if (this.pose) return; if (this.thud && this.c.dead >= 1 && this.slide < .02 && (this.still = (this.still || 0) + dt) > 1) { this.pose = true; this.c.mesh.castShadow = this.G.animals.length < 14; }
-    const c = this.c, r = c.root, G = this.G, P = r.position, tb = c.tb; this.slide = Math.max(0, this.slide * Math.exp(-dt * (tb ? .75 : 2.6)) - dt * (tb ? .9 : 2.2)); if (tb && tb.sty !== 'assis') { // la pente l'emporte
-      const [gx, gz] = slope(P.x, P.z), k = 8.5 * (1 - tb.p * .5) * dt, vx = this.dir.x * this.slide - gx * k, vz = this.dir.z * this.slide - gz * k; this.slide = Math.hypot(vx, vz); if (this.slide > .05) this.dir.set(vx / this.slide, 0, vz / this.slide); if (gx * gx + gz * gz > .04 && this.slide > 1.2) { this.head += wrap(Math.atan2(-this.dir.z, this.dir.x) - this.head) * (1 - Math.exp(-dt * 3.5)); r.rotation.y = this.head; } } this.incline(dt, tb ? .5 : 1); const nx = P.x + this.dir.x * this.slide * dt, nz = P.z + this.dir.z * this.slide * dt;
-    if (this.slide > .3 && G.world.trunks.some((q) => Math.hypot(q[0] - nx, q[1] - nz) < q[2] + .55 && Math.hypot(q[0] - nx, q[1] - nz) < Math.hypot(q[0] - P.x, q[1] - P.z))) { this.slide = 0; const [a, d] = G.rel(P); audio.thud(a, d, .8, this.big); } else { P.x = nx; P.z = nz; }
-    const wet = inPond(P.x, P.z, .98), y = wet ? POND.y - .22 : height(P.x, P.z); P.y = lerp(P.y, y, 1 - Math.exp(-dt * 14)); c.update(dt, 0); const K = G.snow ? 'snow' : 'dirt';
-    if (tb) {
-      // un choc à chaque demi-tour
-      const n = Math.floor(tb.turn * 2 + .55); if (n > (this.knock || 0)) { this.knock = n; const v = 1 - tb.p * .65, [a, d] = G.rel(P); audio.thud(a, d, v, this.big); G.shake = Math.max(G.shake, v * (G.kc ? .8 : .35)); if (wet) { audio.splash(a, d); G.fx.burst(P, 'water', 14); G.ripple(P.x, P.z); } else { G.fx.burst(P, K, 16); if (!G.snow) G.fx.burst(P, 'leaf', 14); } if (n < 4) navigator.vibrate?.(Math.round(28 * v)); }
-      if (!wet && this.slide > .8 && (this.trT = (this.trT || 0) - dt) < 0) { this.trT = .035; const S = G.snow; G.fx.add({ x: P.x + rnd(-.3, .3), y: P.y + .12, z: P.z + rnd(-.3, .3), vx: this.dir.x * this.slide * .5 + rnd(-.8, .8), vy: rnd(1, 3.2), vz: this.dir.z * this.slide * .5 + rnd(-.8, .8), g: 5, drag: 1, life: rnd(.6, 1.2), s0: .07, s1: .07, k: 1, r: S ? .85 : rnd(.2, .45), gr: S ? .9 : rnd(.1, .22), b: S ? 1 : .05, vr: rnd(-9, 9) }); G.fx.add({ x: P.x, y: P.y + .15, z: P.z, vx: this.dir.x + rnd(-.4, .4), vy: rnd(.3, .9), vz: this.dir.z + rnd(-.4, .4), drag: 2, life: rnd(.8, 1.5), s0: .3, s1: 1.3, r: S ? 1.3 : .5, gr: S ? 1.35 : .40, b: S ? 1.4 : .28, a: S ? .16 : .11 }); }
+    if (this.pose) return; const c = this.c, G = this.G, P = c.root.position, ch = c.chute; c.update(dt, 0); if (!ch) return;
+    const wet = inPond(P.x, P.z, .98), K = G.snow ? 'snow' : 'dirt', X = ch.X, vx = ch.V.x, vz = ch.V.z, v = Math.hypot(vx, vz), at = Animal.A.set(X.x, P.y + .05, X.z); this.pos.copy(P);
+    for (const f of ch.chocs) { // chaque choc au sol se voit et s'entend
+      const [a, d] = G.rel(P); audio.thud(a, d, .25 + .75 * f, this.big); if (f > .35) G.shake = Math.max(G.shake, f * (G.kc ? .8 : .38)); if (wet) { audio.splash(a, d); G.fx.burst(at, 'water', 6 + 12 * f | 0); G.ripple(P.x, P.z); } else { G.fx.burst(at, K, 5 + 16 * f | 0); if (!G.snow) G.fx.burst(at, 'leaf', 4 + 14 * f | 0); } if ((this.knock = (this.knock || 0) + 1) < 5) navigator.vibrate?.(Math.round(10 + 24 * f));
     }
-    if (!this.thud && !c.tb && c.dead > .55) { this.thud = 1; const [a, d] = G.rel(P); audio.thud(a, d, .55, this.big); audio.slideOff(a, d); if (!wet) { G.fx.burst(P, K, 8); if (!G.snow) G.fx.burst(P, 'leaf', 16); } }
+    if (!wet && v > .9 && ch.haut(X) < ch.w * 2.4 && (this.trT = (this.trT || 0) - dt) < 0) { this.trT = .035; const S = G.snow; G.fx.add({ x: X.x + rnd(-.3, .3), y: P.y + .12, z: X.z + rnd(-.3, .3), vx: vx * .5 + rnd(-.8, .8), vy: rnd(1, 3.2), vz: vz * .5 + rnd(-.8, .8), g: 5, drag: 1, life: rnd(.6, 1.2), s0: .07, s1: .07, k: 1, r: S ? .85 : rnd(.2, .45), gr: S ? .9 : rnd(.1, .22), b: S ? 1 : .05, vr: rnd(-9, 9) }); G.fx.add({ x: X.x, y: P.y + .15, z: X.z, vx: vx * .2 + rnd(-.4, .4), vy: rnd(.3, .9), vz: vz * .2 + rnd(-.4, .4), drag: 2, life: rnd(.8, 1.5), s0: .3, s1: 1.3, r: S ? 1.3 : .5, gr: S ? 1.35 : .40, b: S ? 1.4 : .28, a: S ? .16 : .11 }); }
+    if (!this.thud && ch.couche) { this.thud = 1; const [a, d] = G.rel(P); audio.slideOff(a, d); }
+    if (ch.fini && (this.still = (this.still || 0) + dt) > .6) { this.pose = true; c.mesh.castShadow = G.animals.length < 14; }
   }
   /** Effet de la balle selon la zone et le calibre. Renvoie 'mort', 'parti' (il tombera plus loin) ou 'blesse'. */
   strike(zone, dir, hind) {
@@ -139,9 +135,12 @@ export class Animal {
   /** Met l'animal au sol, avec une chute propre à la zone. */
   fell(sty, zone) {
     const K = this.S.kind, h = SPEC[K].h * this.S.scale, dir = this.hitDir || new V3(1, 0, 0), run = this.v > 2.2, p = this.power || 1; this.state = 'dead'; this.big = h > .8; sty ||= zone === 'tete' ? 'foudre' : zone === 'cou' ? 'vrille' : zone === 'colonne' ? 'assis' : zone === 'epaule' ? 'culbute' : 'roule';
-    const push = .5 * p / Math.max(.6, h), v0 = run ? Math.max(this.v * 1.08, 5.6) * (sty === 'assis' ? .72 : sty === 'foudre' ? 1.05 : 1) * (this.big ? 1 : .92) : 0; const D = this.vel.clone().setY(0); if (D.lengthSq() < .04) D.set(Math.cos(this.head), 0, -Math.sin(this.head)); D.normalize().multiplyScalar(v0).add(new V3(dir.x, 0, dir.z).multiplyScalar(push * 1.6)); this.slide = D.length(); this.dir = D.normalize();
-    this.c.side = dir.x * Math.sin(this.head) + dir.z * Math.cos(this.head) > 0 ? 1 : -1; const sz = Math.sqrt(h); let n = sty === 'foudre' ? rnd(.7, 1.3) : sty === 'vrille' ? (this.big ? 2 : 3) : sty === 'assis' ? 1 : (K === 'stag' && this.S.antlers !== false) || /kudu|oryx|buffle/.test(K) ? (sty === 'culbute' ? 2 : 1) : sty === 'culbute' ? 3 : 2; const pe = slope(this.c.root.position.x, this.c.root.position.z), pente = run && (sty === 'roule' || sty === 'culbute' || sty === 'vrille') ? clamp((Math.hypot(...pe) - .15) * 3) : 0; if (K === 'elephant') sty = sty === 'foudre' ? 'foudre' : 'assis';
-    if (K === 'elephant') n = .12; n += Math.round(pente * 1.6); const dur = sty === 'foudre' ? .75 : sty === 'assis' ? 1.0 : sty === 'vrille' ? .5 + .30 * n : .42 + (sty === 'culbute' ? .42 : .50) * n; this.c.kill(run || sty === 'assis' || sty === 'foudre' ? { sty, n, dur: dur * (.55 + .5 * sz) * (1 + pente * .15) } : null);
+    // la vitesse du corps, plus la poussée de la balle
+    const D = this.vel.clone().setY(0); if (D.lengthSq() < .04) D.set(Math.cos(this.head), 0, -Math.sin(this.head)); D.normalize().multiplyScalar(run ? Math.max(this.v * 1.08, 5.8) * (this.big ? 1 : .94) : this.v * .6);
+    const coup = new V3(dir.x, 0, dir.z).multiplyScalar(.7 * p / Math.max(.6, h)); this.c.side = dir.x * Math.sin(this.head) + dir.z * Math.cos(this.head) > 0 ? 1 : -1;
+    const lourd = (K === 'stag' && this.S.antlers !== false) || /kudu|oryx|buffle/.test(K), pe = slope(this.c.root.position.x, this.c.root.position.z), pente = clamp((Math.hypot(...pe) - .15) * 3); let n = (lourd ? 1 : 2) + (sty === 'culbute' || sty === 'vrille' ? 1 : 0) + rnd(-.25, .35) + pente * 1.6; if (h < .5) n += .6;
+    if (K === 'elephant') sty = zone === 'tete' || zone === 'cou' ? 'pose' : 'assis'; if (!run && sty !== 'foudre' && sty !== 'assis') sty = 'pose';
+    const P = this.c.root.position; this.c.kill({ sty, n, vel: D, coup, side: this.c.side, sol: (x, z) => inPond(x, z, .98) ? POND.y - .22 : height(x, z), troncs: this.G.world.trunks.filter((q) => Math.abs(q[0] - P.x) < 18 && Math.abs(q[1] - P.z) < 18) });
   }
   dispose() { this.c.dispose(); }
 }
@@ -224,9 +223,9 @@ const pr = this.predict(shot);
   killed(a) {
     const S = a.S, h = a.shot, { zone, d } = h; this.hitT = 0; this.last = a; this.shake = Math.max(this.shake, .8); const q = S.quota, libre = a.bande || S.legende; if (!libre && !(this.left[q] > 0)) { this.fault(`Plus de bracelet ${q}`, 150); return; } if (!libre) this.left[q]--;
     let m = { coeur: 1.5, tete: 1.4, cou: 1.3, epaule: 1.2, colonne: 1.2 }[zone] || 1; if (h.was) m *= .7; const quick = this.time - this.lastK < 6; this.combo = quick ? this.combo + 1 : 1; this.lastK = this.time; const n = this.combo;
-    let pts = S.pts * m + (d > 55 ? (d - 55) * 1.5 : 0) + (d > 75 ? (d - 75) * 4 : 0) + (h.v > 4 ? 30 : 0); pts *= Math.min(2.5, 1 + .25 * (n - 1)); if (h.multi > 1) pts += 250; if (a.air) pts += 100; pts = Math.round(pts * this.lv.pts); this.score += pts; this.best = Math.max(this.best || 0, n);
-    this.log.push({ key: a.key, nom: S.nom, zone, d: Math.round(d), pts, kind: S.kind, legende: S.legende, n, multi: h.multi, dot: this.dot(a), vol: a.air }); this.worth = S.legende || n >= 3 || h.multi > 1 || d > 90;
-    this.ui.toast(`${S.nom} · ${h.was ? 'Achevé' : ZONES[zone]}`, 'ok', `+${pts}`, `${Math.round(d)} m`, this.dot(a)); if (n > 1 || h.multi > 1) this.ui.combo(h.multi > 1 ? 'Deux d’une balle !' : ['Doublé', 'Triplé', 'Quadruplé', 'Quintuplé'][n - 2] || `${n} d’affilée`, n); else if (a.air) this.ui.combo('En plein saut !', 2); if (S.legende) { audio.signal('vue'); this.ui.combo('Légende !', 5); } audio.chain(n); this.ui.score(this); this.ui.prise?.(this);
+    let pts = S.pts * m + (d > 55 ? (d - 55) * 1.5 : 0) + (d > 75 ? (d - 75) * 4 : 0) + (h.v > 4 ? 30 : 0); pts *= Math.min(2.5, 1 + .25 * (n - 1)); if (h.multi > 1) pts += 250; pts = Math.round(pts * this.lv.pts); this.score += pts; this.best = Math.max(this.best || 0, n);
+    this.log.push({ key: a.key, nom: S.nom, zone, d: Math.round(d), pts, kind: S.kind, legende: S.legende, n, multi: h.multi, dot: this.dot(a) }); this.worth = S.legende || n >= 3 || h.multi > 1 || d > 90;
+    this.ui.toast(`${S.nom} · ${h.was ? 'Achevé' : ZONES[zone]}`, 'ok', `+${pts}`, `${Math.round(d)} m`, this.dot(a)); if (n > 1 || h.multi > 1) this.ui.combo(h.multi > 1 ? 'Deux d’une balle !' : ['Doublé', 'Triplé', 'Quadruplé', 'Quintuplé'][n - 2] || `${n} d’affilée`, n); if (S.legende) { audio.signal('vue'); this.ui.combo('Légende !', 5); } audio.chain(n); this.ui.score(this); this.ui.prise?.(this);
     if (this.time - (this.sayT || -9) > 4) { this.sayT = this.time; setTimeout(() => this.ui.say(pick(this.H.dit[n > 1 ? 'double' : zone === 'coeur' ? 'coeur' : 'kill']), this.H.nom), 700); }
   }
   spawn(sc) {

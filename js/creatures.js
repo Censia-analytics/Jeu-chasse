@@ -1,6 +1,7 @@
 // Animaux : maillage sculpté, squelette, allures calculées par cinématique inverse, pelage.
 import * as THREE from 'three';
 import DATA from './data-animals.js';
+import { Chute } from './chute.js';
 import { U, patch, decodeMesh, clamp, lerp, smooth } from './fx.js';
 
 const SHELLS = 9;
@@ -60,15 +61,18 @@ const PARENT = {
 for (const s of 'LR') Object.assign(PARENT, { ['FU' + s]: 'chest', ['FL' + s]: 'FU' + s, ['FC' + s]: 'FL' + s, ['FH' + s]: 'FC' + s, ['HU' + s]: 'pelvis', ['HL' + s]: 'HU' + s, ['HC' + s]: 'HL' + s, ['HH' + s]: 'HC' + s });
 const JK = { FU: 'S', FL: 'E', FC: 'K', FH: 'F', HU: 'HS', HL: 'HE', HC: 'HK', HH: 'HF' };
 
-// phases : [arrière G, arrière D, avant G, avant D]
+// phases : [arrière G, arrière D, avant G, avant D]. duty : part de la foulée où le pied porte.
+// a1/c1/w1 et a2/c2/w2 : envols (hauteur, instant, demi-durée) ; tuck : rein qui se ramasse puis se détend ; over : pied lancé au-delà de l'appui.
+const Z = { a1: 0, c1: .93, w1: .2, a2: 0, c2: .43, w2: .13 };
 const GAIT = {
-  stand: { ph: [0, .5, .25, .75], duty: 1, lift: 0, bob: 0, pitch: 0, flex: 0, T: 2, leap: 0, neck: 0 },
-  walk: { ph: [0, .5, .25, .75], duty: .64, lift: .10, bob: .012, pitch: .01, flex: .02, T: 1.05, leap: 0, neck: .05 },
-  trot: { ph: [0, .5, .5, 0], duty: .42, lift: .16, bob: .03, pitch: .01, flex: .03, T: .62, leap: .02, neck: .03 },
-  gallop: { ph: [0, .11, .47, .60], duty: .27, lift: .26, bob: .06, pitch: .10, flex: .30, T: .44, leap: .05, neck: .16 },
-  amble: { ph: [0, .5, .25, .75], duty: .56, lift: .13, bob: .02, pitch: .012, flex: .01, T: .8, leap: 0, neck: .05 },
-  bound: { ph: [0, .05, .40, .46], duty: .20, lift: .34, bob: .08, pitch: .20, flex: .30, T: .56, leap: .30, neck: .12 },
+  stand: { ...Z, ph: [0, .5, .25, .75], duty: 1, lift: 0, bob: 0, pitch: 0, tuck: 0, T: 2, neck: 0, over: 0, gal: 0, vig: 0 },
+  walk: { ...Z, ph: [0, .5, .25, .75], duty: .64, lift: .09, bob: .012, pitch: .008, tuck: .01, T: 1.05, neck: .05, over: .1, gal: 0, vig: .2 },
+  trot: { ...Z, ph: [0, .5, .52, .02], duty: .40, lift: .17, bob: .035, pitch: .008, tuck: .02, T: .60, neck: .02, over: .35, gal: 0, vig: .6 },
+  gallop: { ...Z, ph: [0, .10, .46, .59], duty: .27, lift: .24, bob: 0, pitch: .11, tuck: .24, T: .50, neck: .13, over: .55, gal: 1, vig: 1, a1: .10, a2: .035 },
+  amble: { ...Z, ph: [0, .5, .25, .75], duty: .60, lift: .085, bob: .015, pitch: .012, tuck: .01, T: .8, neck: .05, over: .12, gal: 0, vig: .15 },
+  bound: { ...Z, ph: [0, .05, .50, .57], duty: .20, lift: .32, bob: 0, pitch: .20, tuck: .30, T: .60, neck: .12, over: .6, gal: 1, vig: 1, a1: .08, c1: .92, w1: .15, a2: .36, c2: .375, w2: .20 },
 };
+const GK = Object.keys(GAIT.stand).filter((q) => q !== 'ph');
 export const SPEC = {
   stag: { data: 'stag', fs: 1, vit: [.30, .98, .24], vit2: [.18, 1.0, .20], run: 'gallop', T: 1.0, mass: 170, body: [-.55, 1.03, .45, .24], h: 1.25 },
   roe: { data: 'roe', fs: .6, vit: [.155, .575, .13], run: 'bound', T: .85, mass: 24, body: [-.28, .62, .25, .125], h: .68 },
@@ -141,131 +145,84 @@ export class Creature {
     // Le maillage suit les os en coordonnées monde : sa propre matrice reste neutre.
     for (const m of [this.mesh, this.fur]) { m.matrixAutoUpdate = false; m.matrixWorldAutoUpdate = false; m.matrixWorld.identity(); }
     this.phase = Math.random(); this.g = { ...GAIT.stand, ph: [...GAIT.stand.ph] }; this.speed = 0; this.alert = 0; this.graze = 0; this.look = 0; this.dead = 0; this.t = Math.random() * 100;
-    this.earT = 0; this.lean = 0; this.side = Math.random() < .5 ? 1 : -1; this.limp = 0;
+    this.elan = this.elan1 = 1; this.cad = .95 + Math.random() * .1; this.main = Math.random() < .5 ? 1 : -1; this.earT = 0; this.lean = 0; this.side = Math.random() < .5 ? 1 : -1; this.limp = 0;
   }
   gaitFor(v) {
     const s = this.spec, k = Math.sqrt(this.spec.h / 1.1 * this.scale);
-    if (v < .15) return 'stand'; if (v < 2.2 * k) return 'walk'; if (v < 5.2 * k) return 'trot'; return s.run;
+    if (v < .15) return 'stand'; if (v < 2.0 * k) return 'walk'; if (v < 3.6 * k) return 'trot'; return s.run;
   }
   /** Avance l'animation. v = vitesse au sol en m/s. */
   update(dt, v) {
-    this.t += dt; this.speed = v;
+    this.t += dt; this.speed = v; if (this.fige) return;
+    if (this.chute) { this.chute.step(dt); return; }
     const name = this.gaitFor(v), G = GAIT[name], g = this.g, sp = this.spec, k = 1 - Math.exp(-dt * 7);
-    for (const q of ['duty', 'lift', 'bob', 'pitch', 'flex', 'T', 'leap', 'neck']) g[q] = lerp(g[q], G[q], k);
+    for (const q of GK) g[q] = lerp(g[q], G[q], k);
     for (let i = 0; i < 4; i++) { let d = G.ph[i] - g.ph[i]; d -= Math.round(d); g.ph[i] += d * k; }
-    const LL = this.J.S[1]; // longueur de patte
-    let T = g.T * sp.T * (name === 'stand' ? 1 : 1);
-    // la foulée ne dépasse pas ce que la patte peut parcourir
-    const vm = v / this.scale; if (name !== 'stand') { const maxC = LL * 1.18; if (vm * T * g.duty > maxC) T = maxC / (vm * g.duty); }
-    if (!this.dead) this.phase = (this.phase + dt / T) % 1;
-    this.pose(vm, T, LL);
-    if (this.dead) this.poseDead(dt); else if (this.wound) this.poseHurt(dt);
+    // un pied posé ne glisse jamais : si la foulée dépasse ce que la patte peut couvrir, il porte moins longtemps, puis la cadence monte
+    const LL = this.J.S[1], vm = v / this.scale, reach = LL * (g.gal > .5 ? 1.02 : this.kind === 'elephant' ? .72 : 1.1); let T = g.T * sp.T * this.cad, duty = g.duty;
+    if (name !== 'stand' && vm * T * duty > reach) { duty = Math.max(g.duty * .72, reach / (vm * T)); if (vm * T * duty > reach) T = reach / (vm * duty); }
+    this.TT = T; const p0 = this.phase; this.phase = (this.phase + dt / T) % 1; if (this.phase < p0) this.elan = .62 + .38 * Math.abs(Math.sin(this.t * 7.3)); this.elan1 = lerp(this.elan1, this.elan, 1 - Math.exp(-dt * 6));
+    this.pose(vm, T, LL, duty, dt); if (this.wound || this.stag) this.poseHurt(dt);
   }
-  pose(v, T, LL) {
-    const g = this.g, J = this.J, B = this.bones, P = this.phase * Math.PI * 2, st = this.spec.stiff ? 1 - this.spec.stiff : 1, tt = this.t;
-    const amp = g.duty > .98 ? 0 : 1;
-    const breathe = Math.sin(tt * 1.7) * .004;
-    const leap = g.leap * LL * 1.4 * Math.max(0, Math.sin(P - 1.05 * Math.PI * 2 * .62)) + g.bob * LL * Math.sin((g.ph[2] < .3 || g.ph[3] < .1 ? 2 : 1) * P + 2.4);
-    const pitch = g.pitch * Math.sin(P + 2.6) * st, flex = g.flex * Math.sin(P + .5) * st;
-    const crouch = amp * .035 * LL * (g.duty < .5 ? 1 : 0);
-    const px = J.pelvis[0], py = J.pelvis[1] + leap - crouch + breathe * .3;
-    const aP = pitch - flex * .55, aL = pitch + flex * .1, aC = pitch + flex * .35;
+  pose(v, T, LL, duty, dt) {
+    const g = this.g, J = this.J, B = this.bones, ph0 = this.phase, P = ph0 * Math.PI * 2, st = this.spec.stiff ? 1 - this.spec.stiff : 1, tt = this.t, k = this.kind;
+    const amp = smooth(1, .72, g.duty), gal = clamp(g.gal), breathe = Math.sin(tt * 1.7) * .004;
+    const air = (c, w) => { let d = ph0 - c; d -= Math.round(d); d = Math.abs(d) / w; return d < 1 ? Math.cos(d * Math.PI / 2) ** 2 : 0; }, C = (c, n = 1) => Math.cos(P * n - c * n * Math.PI * 2);
+    // le corps : il s'envole, retombe et s'écrase un peu sur l'appui
+    const e1 = this.elan1, up = LL * (g.a1 * air(g.c1, g.w1) + g.a2 * e1 * air(g.c2, g.w2) + g.bob * C(.08, 2)) - LL * gal * (.045 + .03 * C(.17) * st + .02 * C(.13, 2));
+    // l'avant monte quand l'arrière pousse, plonge quand l'avant reçoit
+    const pitch = g.pitch * (k === 'boar' || k === 'wart' ? 1 : st) * C(.17) * (.8 + .2 * e1), tuck = g.tuck * st * C(.965);
+    const mid0 = J.loin[0] - J.pelvis[0] + .1 * LL, aP = pitch * .9 + tuck * .75, aL = pitch + tuck * .12, aC = pitch - tuck * .38;
+    const px = J.pelvis[0], py = J.pelvis[1] + up - Math.sin(aP) * mid0 + breathe * .3;
     B.pelvis.position.set(px, py, 0); B.pelvis.rotation.set(0, 0, aP);
-    B.loin.rotation.z = aL - aP; B.chest.rotation.z = aC - aL;
+    B.loin.rotation.set(0, 0, aL - aP); B.chest.rotation.set(0, 0, aC - aL);
     B.loin.scale.setScalar(1 + breathe * 2);
-    // position monde (2D) des articulations du tronc
     const c1 = rotp(J.loin[0] - J.pelvis[0], J.loin[1] - J.pelvis[1], aP), lx = px + c1[0], ly = py + c1[1];
     const c2 = rotp(J.chest[0] - J.loin[0], J.chest[1] - J.loin[1], aL), cx = lx + c2[0], cy = ly + c2[1];
-    // encolure et tête
-    const gal = clamp((g.flex - .05) / .2), k = this.kind, sp_ = this.spec;
-    const stretch = k === 'stag' ? -.42 : k === 'roe' ? -.30 : sp_.cou ? sp_.cou : k === 'boar' ? .10 : k === 'kudu' ? -.55 : k === 'elephant' ? .06 : k === 'leopard' || k === 'babouin' ? -.10 : k === 'hound' ? -.25 : -.28;
-    const nod = g.neck * Math.sin(P + 3.4);
-    const gz = this.graze, al = this.alert * (k === 'boar' ? .18 : .12);
-    const gzA = k === 'boar' ? -.45 : k === 'fox' || k === 'hound' ? -.9 : -1.35;
-    const n1 = lerp(stretch * gal * .7 + nod * .5 + al, gzA * .8, gz), n2 = lerp(stretch * gal * .4 + nod * .4 + al * .5, gzA * .55, gz);
-    B.neck1.rotation.set(0, this.look * .35, n1 - aC * .6); B.neck2.rotation.set(0, this.look * .35, n2);
-    B.head.rotation.set(0, this.look * .5, lerp(-(n1 + n2) * .72 - aC * .3 - al * .5, gzA * -.35, gz) + Math.sin(tt * .9) * .02);
-    B.jaw.rotation.z = -(gz > .5 ? .06 + .06 * Math.sin(tt * 9) : gal * .10);
-    const ea = Math.max(0, Math.sin(tt * 2.1 + 1.3) - .86) * 3;
-    B.earL.rotation.set(0, gal * .5 + ea, gal * .5); B.earR.rotation.set(0, -gal * .5 - ea * .6, gal * .5);
-    const wag = k === 'hound' ? Math.sin(tt * 14) * .5 : Math.sin(P) * .1 * gal;
-    const tz = k === 'fox' ? gal * -.42 + .55 : k === 'boar' ? -gal * 1.7 : k === 'wart' ? -gal * 2.9 : k === 'hound' ? .1 : 0; // queue
-    B.tail1.rotation.set(0, wag, k === 'fox' ? -(tz - .55) + Math.sin(P + 1) * .16 * gal - .1 : tz); B.tail2.rotation.set(0, wag * .8, k === 'fox' ? Math.sin(P) * .2 * gal - .25 * (1 - gal) : 0);
+    // encolure et tête : elles amortissent, avec un temps de retard sur le garrot
+    const sp_ = this.spec, stretch = k === 'stag' ? -.36 : k === 'roe' ? -.26 : sp_.cou ? sp_.cou : k === 'boar' ? .10 : k === 'kudu' ? -.50 : k === 'elephant' ? .06 : k === 'leopard' || k === 'babouin' ? -.10 : k === 'hound' ? -.25 : -.28;
+    const nod = g.neck * (gal > .5 ? C(.27) : C(.1, 2)), gz = this.graze, al = this.alert * (k === 'boar' ? .18 : .12), gzA = k === 'boar' ? -.45 : k === 'fox' || k === 'hound' ? -.9 : -1.35;
+    const n1 = lerp(stretch * gal * .7 + nod * .55 + al, gzA * .8, gz), n2 = lerp(stretch * gal * .4 + nod * .35 + al * .5, gzA * .55, gz);
+    B.neck1.rotation.set(0, this.look * .35, n1 - aC * .55); B.neck2.rotation.set(0, this.look * .35, n2);
+    B.head.rotation.set(0, this.look * .5, lerp(-(n1 + n2) * .72 - aC * .35 - al * .5 + gal * .05 * C(.42), gzA * -.35, gz) + Math.sin(tt * .9) * .02);
+    B.jaw.rotation.set(0, 0, -(gz > .5 ? .06 + .06 * Math.sin(tt * 9) : gal * (.09 + .04 * C(.2))));
+    // oreilles et queue battent à contretemps
+    const ea = Math.max(0, Math.sin(tt * 2.1 + 1.3) - .86) * 3, flap = gal * .22 * C(.36);
+    B.earL.rotation.set(0, gal * .5 + ea, gal * .45 + flap); B.earR.rotation.set(0, -gal * .5 - ea * .6, gal * .45 + flap * .8);
+    const wag = k === 'hound' ? Math.sin(tt * 14) * .5 : Math.sin(P) * .16 * gal + .05 * Math.sin(tt * 5), tz = k === 'fox' ? gal * -.42 + .55 : k === 'boar' ? -gal * 1.7 : k === 'wart' ? -gal * 2.9 : k === 'hound' ? .1 : k === 'leopard' ? -.5 * gal : 0, tb = gal * .20 * C(.52);
+    B.tail1.rotation.set(0, wag, k === 'fox' ? -(tz - .55) + tb - .1 : tz + tb); B.tail2.rotation.set(0, wag * .8, k === 'fox' ? gal * .22 * C(.68) - .25 * (1 - gal) : gal * .25 * C(.66));
     if (k === 'elephant') { const f = Math.sin(tt * 1.6); B.jaw.rotation.z = .10 * Math.sin(tt * 1.1) + .16 * Math.sin(P) * amp + this.alert * .7; B.jaw.rotation.x = .10 * Math.sin(tt * .8); B.earL.rotation.set(0, -.25 * f - .5 * Math.max(this.alert, amp * .5), 0); B.earR.rotation.set(0, .25 * f + .5 * Math.max(this.alert, amp * .5), 0); }
-    // pattes
-    const Lc = v * T * g.duty;
+    // pattes : le pied posé recule exactement à la vitesse du sol, puis il est lancé vers l'avant
+    const Lc = v * T * duty, fold = g.lift / .24, vig = g.vig;
     for (let i = 0; i < 4; i++) {
-      const hind = i < 2, s = i % 2 ? 'R' : 'L', o = hind ? 'H' : '';
-      const S0 = J[o + 'S'], E0 = J[o + 'E'], K0 = J[o + 'K'], F0 = J[o + 'F'], T0 = J[o + 'T'];
-      const base = hind ? [px, py, aP, J.pelvis] : [cx, cy, aC, J.chest];
-      const sv = rotp(S0[0] - base[3][0], S0[1] - base[3][1], base[2]); const Sx = base[0] + sv[0], Sy = base[1] + sv[1];
-      const ph = (this.phase - g.ph[i] + 2) % 1; let fx, fy, can, hoof;
-      const mid = T0[0] + (hind ? .02 : -.02) * LL + gal * (hind ? .22 : .04) * LL;
-      if (amp === 0) { fx = T0[0]; fy = T0[1]; can = 0; hoof = 0; } else if (ph < g.duty) {
-        const u = ph / g.duty; fx = mid + Lc * (.5 - u); fy = T0[1]; const lean = Lc * (.5 - u) / LL;
-        can = lean * (hind ? .75 : 1.0) - (hind ? smooth(.6, 1, u) * .45 : smooth(.75, 1, u) * .3); hoof = -can * .9 - smooth(.75, 1, u) * .7 + smooth(.25, 0, u) * .15;
-      } else {
-        const u = (ph - g.duty) / (1 - g.duty), e = u * u * (3 - 2 * u);
-        fx = mid + Lc * (-.5 + e * 1.06 - .06 * smooth(.85, 1, u)); fy = T0[1] + g.lift * LL * 1.5 * Math.sin(Math.PI * Math.pow(u, .85));
-        const fl = Math.sin(Math.PI * Math.pow(u, hind ? .8 : .7)), lean = Lc * (-.5 + e) / LL;
-        can = lean * (hind ? .75 : 1) - fl * (hind ? 2.6 : 4.4) * g.lift * (1 + gal * .15) - (1 - smooth(0, .3, u)) * (hind ? .45 : .3); hoof = -can * .15 - fl * .9 - (1 - smooth(0, .3, u)) * .5;
+      const hind = i < 2, o = hind ? 'H' : '', S0 = J[o + 'S'], T0 = J[o + 'T'];
+      const base = hind ? [px, py, aP, J.pelvis] : [cx, cy, aC, J.chest], sv = rotp(S0[0] - base[3][0], S0[1] - base[3][1], base[2]), Sx = base[0] + sv[0], Sy = base[1] + sv[1];
+      const ph = (ph0 - g.ph[i] + 2) % 1, mid = T0[0] + LL * (gal * (hind ? .24 : .10)), xf = mid + Lc * .5, xb = mid - Lc * .5; let fx, fy, sw = 0, pat;
+      if (ph < duty) { const u = ph / duty; fx = lerp(xf, xb, u); fy = T0[1]; pat = (.10 + .24 * gal) * Math.sin(Math.PI * u) * smooth(1, .8, u) - .75 * vig * smooth(.62, 1, u); } else {
+        const u = (ph - duty) / (1 - duty), m = -Math.min(v * T * (1 - duty) * g.over, LL * (hind ? 1.7 : 1.5)), u2 = u * u, u3 = u2 * u;
+        fx = (2 * u3 - 3 * u2 + 1) * xb + (u3 - 2 * u2 + u) * m + (-2 * u3 + 3 * u2) * xf + (u3 - u2) * m * 1.15;
+        const h = Math.sin(Math.PI * Math.pow(u, .82)); fy = T0[1] + LL * g.lift * (hind ? 1.0 : 1.45) * h * (1 + .25 * h * gal) + up * .8 * h; sw = Math.pow(Math.max(0, Math.sin(Math.PI * Math.pow(u, hind ? .92 : .80))), 1.25);
+        pat = -.75 * vig * smooth(.3, 0, u) - 1.0 * fold * sw + .12 * smooth(.8, 1, u);
       }
-      // boulet puis jarret/genou à partir du sabot
-      const ch = can + hoof, a = rotp(F0[0] - T0[0], F0[1] - T0[1], ch); let Fx = fx + a[0], Fy = fy + a[1];
-      const b = rotp(K0[0] - F0[0], K0[1] - F0[1], can); let Kx = Fx + b[0], Ky = Fy + b[1];
-      const l1 = Math.hypot(E0[0] - S0[0], E0[1] - S0[1]), l2 = Math.hypot(K0[0] - E0[0], K0[1] - E0[1]);
-      let dx = Kx - Sx, dy = Ky - Sy, D = Math.hypot(dx, dy); const mx = (l1 + l2) * .985, mn = Math.abs(l1 - l2) * 1.15 + .02;
-      if (D > mx || D < mn) { const q = clamp(D, mn, mx) / D; Kx = Sx + dx * q; Ky = Sy + dy * q; dx *= q; dy *= q; D *= q; }
-      const A = Math.acos(clamp((l1 * l1 + D * D - l2 * l2) / (2 * l1 * D), -1, 1)), dir = Math.atan2(dy, dx);
-      const a1 = dir + (hind ? A : -A); // grasset vers l'avant, coude vers l'arrière
-      const Ex = Sx + Math.cos(a1) * l1, Ey = Sy + Math.sin(a1) * l1, a2 = Math.atan2(Ky - Ey, Kx - Ex);
-      const w = (x) => Math.atan2(Math.sin(x), Math.cos(x));
-      const r1 = w(a1 - Math.atan2(E0[1] - S0[1], E0[0] - S0[0])), r2 = w(a2 - Math.atan2(K0[1] - E0[1], K0[0] - E0[0]));
-      const p = hind ? 'H' : 'F';
-      B[p + 'U' + s].rotation.z = r1 - base[2]; B[p + 'L' + s].rotation.z = w(r2 - r1); B[p + 'C' + s].rotation.z = w(can - r2); B[p + 'H' + s].rotation.z = hoof;
+      fx = lerp(T0[0], fx, amp); fy = lerp(T0[1], fy, amp); pat *= amp; sw *= amp;
+      const ang = Math.atan2(fx - Sx, Sy - fy) - Math.atan2(T0[0] - S0[0], S0[1] - T0[1]);
+      const can = ang * (hind ? .95 : 1.02) - sw * fold * (hind ? .95 : 1.55) - (hind ? .22 * vig * amp * smooth(duty * .55, duty, ph) * smooth(duty + .25, duty, ph) : 0);
+      const ch = lerp(0, sw > 0 ? can * .55 + pat : pat, 1), F0 = J[o + 'F'], a = rotp(F0[0] - T0[0], F0[1] - T0[1], ch);
+      this.legIK(hind, i % 2 ? 'R' : 'L', base[2], Sx, Sy, fx + a[0], fy + a[1], can, ch);
     }
-    this.tilt.rotation.x = this.lean; this.tilt.position.y = 0;
+    this.tilt.rotation.set(this.lean + gal * .035 * st * C(.05) * this.main, 0, 0); this.tilt.position.set(0, 0, 0);
   }
-  poseDead(dt) {
-    if (this.tb) return this.poseTumble(dt);
-    this.limp1(dt / .75);
-  }
-  limp1(dd) {
-    this.dead = Math.min(1, this.dead + dd); const d = this.dead, B = this.bones, s = this.side, e = smooth(0, 1, d);
-    const w = this.spec.body[3];
-    this.tilt.rotation.x = s * 1.50 * e * (1 + .06 * Math.sin(d * 9) * (1 - d));
-    this.tilt.position.y = w * .92 * e - (1 - e) * .0 - Math.sin(Math.PI * d) * w * .35; this.tilt.position.z = -s * this.spec.body[1] * .75 * e;
-    const L = (b, z, k = e) => { B[b].rotation.z = lerp(B[b].rotation.z, z, k); };
-    for (const q of ['L', 'R']) { const u = q === 'L' ? .12 : -.10; L('FU' + q, -.25 + u); L('FL' + q, .35 - u); L('FC' + q, -.7 + u); L('FH' + q, -.5); L('HU' + q, .05 + u); L('HL' + q, -.2); L('HC' + q, .1 - u); L('HH' + q, -.5); }
-    const boar = this.kind === 'boar';
-    L('neck1', boar ? -.05 : -.45); L('neck2', boar ? 0 : -.15); L('head', boar ? 0 : .15); B.neck1.rotation.y = B.neck2.rotation.y = s * (boar ? .05 : .10) * e; B.head.rotation.y = s * .1 * e;
-    L('loin', 0); L('chest', 0); B.pelvis.rotation.z = lerp(B.pelvis.rotation.z, 0, e); B.pelvis.position.y = lerp(B.pelvis.position.y, this.J.pelvis[1], e);
-    B.jaw.rotation.z = -.12 * e;
-  }
-  /** Chute d'un animal touché en pleine course. sty : roule, culbute, vrille, foudre, assis. */
-  poseTumble(dt) {
-    const q = this.tb, B = this.bones, sp = this.spec, [x0, , x1, w] = sp.body, sty = q.sty, boar = this.kind === 'boar'; q.t += dt; const p = clamp(q.t / q.dur); q.p = p;
-    const from = sty === 'foudre' ? .05 : sty === 'assis' ? .55 : .5, to = sty === 'foudre' ? .45 : 1;
-    this.dead = .001; this.limp1(clamp((p - from) / (to - from)) - .001); this.dead = Math.max(this.dead, .001);
-    const e = smooth(0, 1, this.dead), cx = (x0 + x1) / 2, cy = lerp(sp.body[1], w * .95, e), T = q.t * 17, R = this.roll;
-    const flail = (k) => { for (const [s, o] of [['L', 0], ['R', 1.3]]) { B['FU' + s].rotation.z += (-.75 + .35 * Math.sin(T + o)) * k; B['FL' + s].rotation.z += (.85 + .4 * Math.sin(T * 1.1 + o + 1)) * k; B['FC' + s].rotation.z += -.9 * k; B['HU' + s].rotation.z += (.35 + .45 * Math.sin(T * .9 + o + 2)) * k; B['HL' + s].rotation.z += (-.45 + .4 * Math.sin(T + o + 3)) * k; B['HC' + s].rotation.z += .45 * k; } B.tail1.rotation.z += .8 * Math.sin(T * .7) * k; };
-    const curlBy = (k) => { B.loin.rotation.z -= .30 * k; B.chest.rotation.z -= .34 * k; B.neck1.rotation.z -= (boar ? .35 : .95) * k; B.neck2.rotation.z -= (boar ? .1 : .55) * k; B.head.rotation.z -= .25 * k; B.neck1.rotation.y += .35 * this.side * k; };
-    R.rotation.set(0, 0, 0); R.position.set(0, 0, 0);
-    if (sty === 'foudre') { // les quatre pattes fauchées : il laboure le sol du menton en pivotant
-      const k = smooth(0, .10, p), dip = Math.sin(Math.PI * clamp(p / .5)) * .30; R.rotation.y = this.side * 1.5 * (1 - Math.pow(1 - p, 2)) * q.n; R.rotation.z = -dip; R.position.y = -(1 - e) * k * (sp.body[1] - w) * .8 + dip * .12; q.turn = p > .12 ? .5 : 0; B.neck1.rotation.z -= .55 * k * (1 - e); B.head.rotation.z += .5 * k * (1 - e);
-      for (const s of ['L', 'R']) { B['FU' + s].rotation.z += -.9 * k * (1 - e); B['FL' + s].rotation.z += 1.5 * k * (1 - e); B['HU' + s].rotation.z += -.5 * k * (1 - e); B['HL' + s].rotation.z += .5 * k * (1 - e); }
-    } else if (sty === 'assis') { // l'arrière-train tombe d'abord, puis le reste
-      const k = smooth(0, .16, p) * smooth(1, .62, p), a = .62 * k; R.rotation.z = a; const hx = x0; R.position.set(hx - hx * Math.cos(a), -hx * Math.sin(a) - k * (sp.body[1] - w) * .92, 0); q.turn = p > .1 ? p > .72 ? 1 : .5 : 0; for (const [s, o] of [['L', 0], ['R', 2]]) { B['HU' + s].rotation.z += 1.1 * k; B['HL' + s].rotation.z += -.7 * k; B['FU' + s].rotation.z += (-.35 + .4 * Math.sin(T * .8 + o)) * k; } B.neck1.rotation.z += .45 * k; B.head.rotation.z += .3 * k * Math.sin(T * .5);
-    } else if (sty === 'vrille') { // roule sur le côté comme un tonneau
-      const curl = smooth(0, .16, p) * smooth(1, .75, p), ph = this.side * Math.PI * 2 * q.n * (1 - Math.pow(1 - p, 1.6)), m = smooth(0, .16, p); curlBy(curl * .7); flail(smooth(0, .1, p) * smooth(1, .45, p)); q.turn = Math.abs(ph) / (Math.PI * 2);
-      const tz = 0, Y = lerp(cy, w * 1.35 + Math.abs(Math.sin(ph)) * w * .9 * (1 - p), m * smooth(1, .86, p)), c = Math.cos(ph), s = Math.sin(ph); R.rotation.x = ph; R.position.set(0, Y - cy * c, -cy * s + tz); R.rotation.z = -.35 * Math.sin(Math.PI * clamp(p / .35)) * smooth(.4, .1, p);
-    } else { // roulé-boulé, cul par-dessus tête
-      const curl = smooth(0, .16, p) * smooth(1, .72, p), phi = -Math.PI * 2 * q.n * (1 - Math.pow(1 - p, 1.55)); q.turn = -phi / (Math.PI * 2); curlBy(curl); flail(smooth(0, .1, p) * smooth(1, .45, p));
-      const a = (x1 - x0) * .5 + w * .7, s2 = Math.sin(phi) ** 2, r0 = w * (boar ? 1.25 : 1.75), sup = Math.sqrt(a * a * .84 * s2 + r0 * r0 * (1 - s2)), hop = Math.abs(Math.sin(phi * .5)) * w * (sty === 'culbute' ? 2.6 : 1.5) * (1 - p), m = smooth(0, .20, p) * smooth(1, .86, p), Y = lerp(cy, sup + hop, m), c = Math.cos(phi), s = Math.sin(phi);
-      R.rotation.z = phi; R.position.set(cx - (cx * c - cy * s), Y - (cx * s + cy * c), 0);
-      const tw = this.side * .5 * Math.sin(Math.PI * p) * m * (1 - e); this.tilt.rotation.x += tw; this.tilt.position.y += sp.body[1] * (1 - Math.cos(tw)); this.tilt.position.z -= sp.body[1] * Math.sin(tw);
-    }
-    if (p >= 1) { this.tb = null; this.dead = 1; if (sty !== 'foudre') R.rotation.set(0, 0, 0); R.position.set(0, 0, 0); if (sty === 'foudre') R.rotation.z = 0; }
+  /** Pose une patte : boulet en (Fx, Fy), canon incliné de can, paturon de ch (angles dans le plan du corps). */
+  legIK(hind, s, b, Sx, Sy, Fx, Fy, can, ch) {
+    const J = this.J, B = this.bones, o = hind ? 'H' : '', S0 = J[o + 'S'], E0 = J[o + 'E'], K0 = J[o + 'K'], F0 = J[o + 'F'], w = (x) => Math.atan2(Math.sin(x), Math.cos(x));
+    const l1 = Math.hypot(E0[0] - S0[0], E0[1] - S0[1]), l2 = Math.hypot(K0[0] - E0[0], K0[1] - E0[1]), mx = (l1 + l2) * .985, mn = Math.max(Math.abs(l1 - l2) * 1.15 + .02, hind ? (this.spec.h < .6 ? .93 : .80) * Math.hypot(K0[0] - S0[0], K0[1] - S0[1]) : 0);
+    let q = rotp(K0[0] - F0[0], K0[1] - F0[1], can), dx = Fx + q[0] - Sx, dy = Fy + q[1] - Sy, D = Math.hypot(dx, dy);
+    // trop loin : le canon se redresse d'abord dans l'axe, pour garder le pied à sa place
+    if (D > mx) { const L = Math.hypot(q[0], q[1]), fx = Fx - Sx, fy = Fy - Sy, H = Math.hypot(fx, fy) || 1e-3, ca = clamp((H * H + mx * mx - L * L) / (2 * H * mx), -1, 1), base = Math.atan2(fy, fx), up = Math.atan2(dy, dx), s1 = w(up - base) >= 0 ? 1 : -1, t = base + s1 * Math.acos(ca); dx = Math.cos(t) * mx; dy = Math.sin(t) * mx; D = mx; if (H <= mx + L) can = w(Math.atan2(Sy + dy - Fy, Sx + dx - Fx) - Math.atan2(K0[1] - F0[1], K0[0] - F0[0])); }
+    else if (D < mn) { const k = mn / (D || 1e-3); dx *= k; dy *= k; D = mn; }
+    const A = Math.acos(clamp((l1 * l1 + D * D - l2 * l2) / (2 * l1 * D), -1, 1)), a1 = Math.atan2(dy, dx) + (hind ? A : -A); // grasset vers l'avant, coude vers l'arrière
+    const a2 = Math.atan2(dy - Math.sin(a1) * l1, dx - Math.cos(a1) * l1), r1 = w(a1 - Math.atan2(E0[1] - S0[1], E0[0] - S0[0])), r2 = w(a2 - Math.atan2(K0[1] - E0[1], K0[0] - E0[0])), p = hind ? 'H' : 'F';
+    B[p + 'U' + s].rotation.set(0, 0, w(r1 - b)); B[p + 'L' + s].rotation.set(0, 0, w(r2 - r1)); B[p + 'C' + s].rotation.set(0, 0, w(can - r2)); B[p + 'H' + s].rotation.set(0, 0, w(ch - can));
   }
   /** Blessure : trébuche, puis boite ou se voûte. */
   hurt(kind) { this.stag = .001; this.wound = kind; }
@@ -274,6 +231,7 @@ export class Creature {
     const s = Math.sin(this.phase * Math.PI * 2); if (this.wound === 'corps') { B.loin.rotation.z -= .22; B.chest.rotation.z -= .16; B.neck1.rotation.z -= .35; } else if (this.wound) { const f = this.wound === 'arriere' ? 'H' : 'F'; z += (f === 'H' ? .07 : -.07) * (s * .5 + .5); y -= .05 * (s * .5 + .5) * this.spec.body[1]; B[f + 'U' + 'L'].rotation.z += f === 'H' ? .35 : -.25; B[f + 'L' + 'L'].rotation.z += f === 'H' ? -.5 : .7; }
     R.rotation.z = z; R.position.y = y;
   }
-  kill(tumble = null) { if (!this.dead) { this.dead = .001; this.wound = null; this.stag = 0; this.roll.rotation.set(0, 0, 0); this.roll.position.set(0, 0, 0); this.tb = tumble && { sty: 'roule', ...tumble, t: 0, p: 0, turn: 0 }; } }
+  /** Mort : le squelette passe à la physique (voir chute.js). */
+  kill(o = {}) { if (this.dead) return; this.dead = .001; this.wound = null; this.stag = 0; this.tb = { sty: o.sty || 'pose', p: 0 }; this.chute = new Chute(this, o); }
   dispose() { this.root.parent?.remove(this.root); this.skel.dispose(); }
 }

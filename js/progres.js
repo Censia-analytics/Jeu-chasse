@@ -30,7 +30,6 @@ export const DEFIS = [
   { id: 'coeur3', t: '3 balles plein coffre dans une battue', n: 3, xp: 800, f: (g) => nb(g, (l) => l.zone === 'coeur') },
   { id: 'bronze', t: 'Gagner une médaille', n: 1, xp: 1000, f: med(1) },
   { id: 'trip', t: 'Réussir un triplé', n: 1, xp: 1200, f: serie(3) },
-  { id: 'saut', t: '3 sangliers en plein saut d’allée', n: 3, cum: 1, xp: 1500, f: (g) => nb(g, (l) => l.vol) },
   { id: 'm55', t: 'Un animal à plus de 55 m', n: 1, xp: 1000, f: (g) => nb(g, (l) => l.d > 55) },
   { id: 'vague4', t: 'Tenir jusqu’à la vague 4 de la Ruée', n: 4, xp: 1500, f: (g) => (g.hunt.ruee ? g.vague : 0) },
   { id: 'mouf', t: '4 mouflons en Montería', n: 4, cum: 1, xp: 1200, f: (g) => nb(g, (l) => l.kind === 'mouflon') },

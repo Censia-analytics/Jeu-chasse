@@ -32,7 +32,7 @@ const brac = (o) => Object.entries(o).map(([k, n]) => `<span data-q="${k}" class
 const medal = (h, s) => (s >= h.or ? 'or' : s >= h.argent ? 'argent' : s >= h.bronze ? 'bronze' : ''); const MN = { or: 'Médaille d’or', argent: 'Médaille d’argent', bronze: 'Médaille de bronze' };
 const lieuDe = (h) => h.lieu || 'sologne';
 // ordre du menu : les modes d'abord, puis les battues. Les battues marquées « cache » restent en réserve dans data-game.js.
-const RANG = ['sniper', 'etang', 'passee', 'perdreaux', 'faisans', 'palombes', 'ruee', 'folie', 'chrono', 'domino', 'siege', 'poursuite', 'monstre', 'mais', 'ferme', 'noires', 'plaine', 'saut', 'lune', 'jabalies'], ORD = RANG.map((id) => HUNTS.findIndex((h) => h.id === id && !h.cache)).filter((k) => k >= 0), estJeu = (h) => !!(h.jeu || h.ruee), famDe = (h) => h.fam || 'noir', dansFam = (f) => ORD.filter((k) => famDe(HUNTS[k]) === f);
+const RANG = ['sniper', 'hardes', 'etang', 'passee', 'perdreaux', 'faisans', 'palombes', 'ruee', 'folie', 'chrono', 'domino', 'siege', 'poursuite', 'monstre', 'mais', 'ferme', 'noires', 'plaine', 'saut', 'lune', 'jabalies'], ORD = RANG.map((id) => HUNTS.findIndex((h) => h.id === id && !h.cache)).filter((k) => k >= 0), estJeu = (h) => !!(h.jeu || h.ruee), famDe = (h) => h.fam || 'noir', dansFam = (f) => ORD.filter((k) => famDe(HUNTS[k]) === f);
 let fam = 'noir'; const FAMS = { noir: 'Sangliers', montagne: 'Montagne', plume: 'Petit gibier' };
 const barre = (de, a = de) => `<i class="xp"><u style="--a:${de * 100}%;--b:${a * 100}%"></u></i>`;
 const ligneDefi = (d, v, cl = '') => `<li class="${v >= d.n ? 'ok' : ''} ${cl}"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M7.500 12.500l3 3 6-7"/></svg><span>${d.t}</span>${d.n > 1 ? `<b>${v}/${d.n}</b>` : ''}</li>`;
@@ -44,7 +44,7 @@ function drawHub() {
   const carte = (k) => { const h = HUNTS[k], b = best[h.id], m = b ? medal(h, b) : '', ouv = prog.ouvert('battue', h.id), gr = prog.gradeDe('battue', h.id); return `<button class="mode ${k === dansFam(fam)[0] ? 'gd' : ''} ${ouv ? '' : 'f'}" data-k="${k}"><img alt="" src="${VIGNETTES[h.id] || ''}"><span class="rec ${m ? 'm-' + m : ''}">${ouv ? (b ? ETO + b : 'À découvrir') : CAD + `Grade ${gr + 1}`}</span><span class="tx"><b>${h.nom}</b><small>${h.sous}</small></span></button>`; };
   const L = dansFam(fam), vus = store.get('fams', {}); if (!vus[fam] && fam !== 'noir') { vus[fam] = 1; store.set('fams', vus); }
   $('fam').innerHTML = Object.entries(FAMS).map(([k, n]) => `<button data-f="${k}" class="${k === fam ? 'x' : ''}" aria-pressed="${k === fam}">${n}${k !== 'noir' && !vus[k] ? '<i></i>' : ''}</button>`).join('');
-  $('hubj').previousElementSibling.textContent = fam === 'noir' ? 'Les modes' : fam === 'montagne' ? 'Tir de précision' : 'Au fusil, premier essai';
+  $('hubj').previousElementSibling.textContent = fam === 'noir' ? 'Les modes' : fam === 'montagne' ? 'Au loin, sur le versant' : 'Au fusil, premier essai';
   $('hubj').innerHTML = L.filter((k) => estJeu(HUNTS[k])).map(carte).join(''); $('hubb').innerHTML = L.filter((k) => !estJeu(HUNTS[k])).map(carte).join(''); $('hubb').hidden = $('hubb').previousElementSibling.hidden = !$('hubb').children.length;
   $('hubd').innerHTML = prog.actifs.map((d) => ligneDefi(d, prog.avance(d))).join('');
 }
@@ -112,8 +112,8 @@ const ui = {
   },
   /** Graduations de la lunette de précision : une échelle de distances. */
   mil(g, s) {
-    const M = g.M, e = $('mil'), on = !!M?.chute; this.imp(g); if (!on) { if (this.mk) { this.mk = ''; e.innerHTML = ''; } return; } const K = HV() / 2 / Math.tan(g.cam.fov * D / 2) * 200 / s / 1000, key = [K.toFixed(1), g.VB | 0].join(); if (g.sk < .99) return;
-    if (key !== this.mk) { this.mk = key; let h = ''; for (const z of [200, 250, 300, 350, 400, 450, 500]) { const y = M.chute(z) * K, c = z % 100 === 0; h += `<path d="M${c ? -7 : -4} ${y}H${c ? 7 : 4}"/>${c ? `<text x="9" y="${y + 2}">${z}</text>` : ''}`; } e.innerHTML = h; }
+    const M = g.M, e = $('mil'), on = !!M?.chute; this.imp(g); if (!on) { if (this.mk) { this.mk = ''; e.innerHTML = ''; } return; } const K = HV() / 2 / Math.tan(g.cam.fov * D / 2) * 200 / s / 1000, key = [K.toFixed(1), g.VB | 0, g.zero].join(); if (g.sk < .99) return;
+    if (key !== this.mk) { this.mk = key; let h = ''; for (const z of M.echelle || [200, 250, 300, 350, 400, 450, 500]) { const y = M.chute(z) * K, c = z % 100 === 0; h += `<path d="M${c ? -7 : -4} ${y}H${c ? 7 : 4}"/>${c && z !== g.zero ? `<text x="9" y="${y + 2}">${z}</text>` : ''}`; } e.innerHTML = h; }
   },
   /** L'impact de la balle manquée, marqué là où elle a frappé, avec l'écart. */
   imp(g) {

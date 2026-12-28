@@ -49,7 +49,7 @@ export class Chute {
     this.lie(dt);
     const cr = this.cr, v = Math.hypot(this.V.x, this.V.y, this.V.z); if (v < .16 && this.W.length() < .35 && this.t > .5) this.calme += dt; else this.calme = 0;
     cr.dead = clamp(this.t / (this.t + .6), .001, .95); if (cr.tb) cr.tb.p = this.reste0 > .02 ? 1 - this.reste / this.reste0 : clamp(this.t); this.couche = this.t > .3 && this.reste <= 0 && v < 1.2;
-    if (this.calme > .30 || this.t > 7) { this.fini = true; cr.dead = 1; cr.tb = null; cr.fige = true; }
+    if (this.calme > .30 || this.t > (this.o.long ? 12 : 7)) { this.fini = true; cr.dead = 1; cr.tb = null; cr.fige = true; }
   }
   sub(h) {
     const { X, V, W, Q, N, s, w } = this; qi.copy(Q).invert(); V.y -= G * h; const vh = Math.hypot(V.x, V.z), alt = this.haut(X);
@@ -61,18 +61,18 @@ export class Chute {
     for (const p of this.P) {
       const an = -cu * p.f * .9; a.set(p.x * (1 - .13 * this.curl) * s, (p.y - Math.abs(p.x) * Math.abs(p.f) * cu * .55) * s, 0); a.applyQuaternion(Q); b.copy(X).add(a); const pen = p.r - this.haut(b); if (pen <= 0) continue; touche++;
       const r = p.p.copy(a).addScaledVector(N, -p.r); u.copy(W).cross(r).add(V); const un = u.dot(N); X.addScaledVector(N, pen * .18);
-      const kn = 1 + r.clone().cross(N).dot(this.inv(a.crossVectors(r, N), d).clone()); const rest = un < -1.2 ? .13 : 0, jn = Math.max(0, -(1 + rest) * un) / kn; if (jn <= 0) continue; if (jn > this.imp) this.imp = Math.max(this.imp, -un * Math.min(1, jn * 2.2));
-      u.addScaledVector(N, -un); const ut = u.length(); if (ut < 1e-4) { this.pousse(r.clone(), a.copy(N).multiplyScalar(jn)); continue; } u.multiplyScalar(1 / ut); const kt = 1 + r.clone().cross(u).dot(this.inv(a.crossVectors(r, u), d).clone()), mu = this.reste > 0 ? .28 : .62, jt = Math.min(mu * jn, ut / kt); this.pousse(r.clone(), a.copy(N).multiplyScalar(jn).addScaledVector(u, -jt));
+      const kn = 1 + r.clone().cross(N).dot(this.inv(a.crossVectors(r, N), d).clone()); const rest = un < -1.2 ? (this.o.long ? .30 : .13) : 0, jn = Math.max(0, -(1 + rest) * un) / kn; if (jn <= 0) continue; if (jn > this.imp) this.imp = Math.max(this.imp, -un * Math.min(1, jn * 2.2));
+      u.addScaledVector(N, -un); const ut = u.length(); if (ut < 1e-4) { this.pousse(r.clone(), a.copy(N).multiplyScalar(jn)); continue; } u.multiplyScalar(1 / ut); const kt = 1 + r.clone().cross(u).dot(this.inv(a.crossVectors(r, u), d).clone()), mu = this.reste > 0 ? (this.o.long ? .15 : .28) : .62, jt = Math.min(mu * jn, ut / kt); this.pousse(r.clone(), a.copy(N).multiplyScalar(jn).addScaledVector(u, -jt));
     }
     // l'élan entretient la culbute : le sol qui défile fait tourner le corps
     if (this.reste > 0) {
       const ax = a.set(N.y * V.z - N.z * V.y, N.z * V.x - N.x * V.z, N.x * V.y - N.y * V.x), l = ax.length(); if (l > .01) ax.multiplyScalar(1 / l); const cur = W.dot(ax), tonneau = this.sty === 'vrille', R = tonneau ? w * 1.45 : .36 * this.L + .35 * w, want = Math.min(vh / R, tonneau ? 15 : 13); const g = this.t > .06 ? 1 - Math.exp(-h * (touche ? 11 : 3)) : 0; W.addScaledVector(ax, Math.max(0, want - cur) * g); this.reste -= Math.max(0, cur) * h; this.tours += Math.max(0, cur) * h;
       b.set(tonneau ? 1 : 0, 0, tonneau ? 0 : 1).applyQuaternion(Q); const m = b.dot(ax), sg = m >= 0 ? 1 : -1; c.crossVectors(b.multiplyScalar(sg), ax); W.addScaledVector(c, h * (tonneau ? 34 : 16)); // l'axe de rotation se met en travers de la course
-      if (touche && vh > .5) { const e = Math.max(.5, vh - (this.sty === 'culbute' ? 3.8 : 2.2) * h) / vh; V.x *= e; V.z *= e; }
-      if (vh < 1.1 && this.t > .5 || this.t > 4) this.reste = 0;
+      if (touche && vh > .5) { const e = Math.max(.5, vh - (this.o.long ? .7 : this.sty === 'culbute' ? 3.8 : 2.2) * h) / vh; V.x *= e; V.z *= e; }
+      if (this.o.long) { if (vh > 12) { V.x *= 12 / vh; V.z *= 12 / vh; } if (vh < 1.3 && this.t > 1 || this.t > 8) { this.reste = 0; this.tf = this.t; } } else if (vh < 1.1 && this.t > .5 || this.t > 4) this.reste = 0;
     } else if (this.t > .22 || this.sty === 'foudre') { // il finit couché sur le flanc
       const bas = smooth(this.cm.y * s * 1.05, w * 1.1, alt); b.set(0, 0, 1).applyQuaternion(Q); const z = b.dot(N); const sg = this.sg ?? (Math.abs(z) > .1 ? Math.sign(z) : -this.side); if (Math.abs(z) > .7) this.sg ??= sg; c.crossVectors(b.multiplyScalar(sg), N); if (c.lengthSq() < .02 && z * sg < 0) c.copy(X1).applyQuaternion(Q).multiplyScalar(.3); W.addScaledVector(c, h * (40 + 70 * smooth(.3, .8, z * sg)) * bas / Math.max(.6, Math.sqrt(this.h)));
-      if (touche) { const k = Math.exp(-h * (3 + 5 * smooth(2.5, .4, vh))); W.multiplyScalar(k); b.copy(X1).applyQuaternion(Q); W.addScaledVector(b, -W.dot(b) * (1 - Math.exp(-h * 10))); if (vh < 1.6) { V.x *= Math.exp(-h * 3); V.z *= Math.exp(-h * 3); } if (this.t > 2.6) { const e = Math.exp(-h * 6 * (this.t - 2.6)); W.multiplyScalar(e); V.x *= e; V.z *= e; } }
+      if (touche) { const k = Math.exp(-h * (3 + 5 * smooth(2.5, .4, vh))); W.multiplyScalar(k); b.copy(X1).applyQuaternion(Q); W.addScaledVector(b, -W.dot(b) * (1 - Math.exp(-h * 10))); if (vh < 1.6) { V.x *= Math.exp(-h * 3); V.z *= Math.exp(-h * 3); } const tt = this.tf ? this.t - this.tf + 1.8 : this.t; if (tt > 2.6) { const e = Math.exp(-h * 6 * (tt - 2.6)); W.multiplyScalar(e); V.x *= e; V.z *= e; } }
     }
     const wl = W.length(); if (wl > 17) W.multiplyScalar(17 / wl);
     for (const [tx, tz, tr] of this.troncs) { const dx = X.x - tx, dz = X.z - tz, D = Math.hypot(dx, dz), m = tr + w * 1.25; if (D < m && D > .01) { const nx = dx / D, nz = dz / D, vn = V.x * nx + V.z * nz; X.x = tx + nx * m; X.z = tz + nz * m; if (vn < 0) { V.x -= nx * vn * 1.25; V.z -= nz * vn * 1.25; W.y += (V.x * nz - V.z * nx) * .8 / this.L; W.multiplyScalar(.7); this.reste *= .3; this.imp = Math.max(this.imp, -vn * .9); } } }

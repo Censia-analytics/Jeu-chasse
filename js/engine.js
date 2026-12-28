@@ -28,9 +28,9 @@ export class Engine {
     this.g = {
       t: { value: null }, bl: { value: null }, bw: { value: null }, ry: { value: null }, time: U.uTime, asp: { value: 1 }, px: { value: new THREE.Vector2() },
       expo: { value: 1 }, sat: { value: 1 }, con: { value: 1 }, lift: { value: new THREE.Color(0, 0, 0) }, gain: { value: new THREE.Color(1, 1, 1) },
-      scope: { value: 0 }, sc: { value: new THREE.Vector2(.5, .5) }, sr: { value: .42 }, vig: { value: 1 }, fade: { value: 0 }, slow: { value: 0 }, flash: { value: 0 }, bloom: { value: .55 }, drop: { value: 0 },
+      scope: { value: 0 }, sc: { value: new THREE.Vector2(.5, .5) }, sr: { value: .42 }, vig: { value: 1 }, fade: { value: 0 }, slow: { value: 0 }, flash: { value: 0 }, lampe: { value: 0 }, bloom: { value: .55 }, drop: { value: 0 },
     };
-    this.mOut = mk(`varying vec2 vUv;uniform sampler2D t,bl,bw,ry;uniform float time,asp,expo,sat,con,scope,sr,vig,fade,slow,flash,bloom,drop;uniform vec3 lift,gain;uniform vec2 sc,px;
+    this.mOut = mk(`varying vec2 vUv;uniform sampler2D t,bl,bw,ry;uniform float time,asp,expo,sat,con,scope,sr,vig,fade,slow,flash,bloom,drop,lampe;uniform vec3 lift,gain;uniform vec2 sc,px;
       float h(vec2 p){p=fract(p*vec2(443.8975,397.2973));p+=dot(p,p+19.19);return fract(p.x*p.y);}
       vec3 tm(vec3 x){return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.);}
       void main(){vec2 uv=vUv;vec2 q=(uv-sc)*(asp>1.?vec2(asp,1.):vec2(1.,1./asp));float r=length(q)/sr;
@@ -48,6 +48,7 @@ export class Engine {
         float l=dot(c,vec3(.299,.587,.114));c=mix(vec3(l),c,sat);
         c=(c-.5)*con+.5;c=c*gain+lift*(1.-l);
         vec2 v=vUv-.5;c*=1.-vig*smoothstep(.45,1.15,length(v)*1.35)*.5;
+        if(lampe>.01){float rl=length((vUv-vec2(.5,.52))*(asp>1.?vec2(asp,1.):vec2(1.,1./asp)));float lu=smoothstep(.62,.12,rl)*(.92+.08*smoothstep(.30,.34,rl));lu=mix(lu,1.,scope*.75);c=mix(c,c*mix(vec3(.17,.21,.30),vec3(1.38,1.28,1.02),lu),lampe);}
         if(scope>.01){float e=smoothstep(1.,.975,r);float sh=smoothstep(1.0,.80,r);vec3 inside=c*mix(.25,1.,sh);
           vec3 tube=vec3(.012,.013,.015)+vec3(.05)*smoothstep(.03,0.,abs(r-1.02))+c*.03*smoothstep(1.35,1.05,r);c=mix(c,mix(tube,inside,e),scope);}
         c+=(h(vUv*vec2(731.,911.)+fract(time))-.5)*.026;

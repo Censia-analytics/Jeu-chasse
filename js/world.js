@@ -112,9 +112,10 @@ MOODS.nuitsavane = { ...MOODS.nuit, lieu: 'savane', leaf: 0 };
 
 MOODS.montagne = { lieu: 'montagne', az: -72, alt: 27, sun: C(4.6, 3.7, 2.55), sky: C(.62, .78, 1.05), gnd: C(.36, .34, .28), hemi: 1.45, zen: C(.045, .17, .52), hor: C(.55, .72, .95), fog: C(.42, .56, .76), fogSun: C(.42, .32, .20), fd: [.00062, .0001, .02], cloud: .40, expo: 1.0, sat: 1.12, con: 1.14, lift: [.0, .006, .022], gain: [1.02, 1, .98], rays: .1, wind: 1, leaf: 0, motes: 0 };
 MOODS.nuitmontagne = { ...MOODS.nuit, lieu: 'montagne', az: 60, fd: [.0012, .0001, .02], leaf: 0 };
-MOODS.etang = { ...MOODS.aube, lieu: 'etang', az: 34, alt: 13, fd: [.0022, .010, .45], expo: 1.14 };
-MOODS.passee = { ...MOODS.soir, lieu: 'etang', az: 12, alt: 5, sun: C(4.0, 1.5, .5), hor: C(1.55, .66, .26), fd: [.0021, .010, .45], cloud: .62, expo: 1.18, rays: .8 };
-MOODS.bois = { ...MOODS.matin, az: -40, alt: 32, hemi: 1.7, expo: 1.1 };
+MOODS.etang = { ...MOODS.aube, lieu: 'etang', az: 146, alt: 17, fd: [.0022, .010, .45], expo: 1.14 };
+MOODS.passee = { ...MOODS.soir, lieu: 'etang', az: 152, alt: 10, sun: C(4.0, 1.5, .5), hor: C(1.55, .66, .26), fd: [.0021, .010, .45], cloud: .62, expo: 1.18, rays: .8 };
+MOODS.plaineplume = { ...MOODS.plaine, az: -140, alt: 26 };
+MOODS.bois = { ...MOODS.matin, az: -138, alt: 32, hemi: 1.7, expo: 1.1 };
 MOODS.palombe = { ...MOODS.matin, az: 128, alt: 24, sun: C(4.6, 3.1, 1.7), fd: [.0012, .0040, .10], cloud: .48 };
 
 const tex = {};

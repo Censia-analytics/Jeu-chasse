@@ -66,7 +66,7 @@ export class Oiseau {
   /** v : { P: courbe, dx, dy, dz: place dans le vol, att: secondes posé avant l'envol, eau, zig } */
   constructor(G, N, key, v, vit) {
     this.G = G; this.N = N; this.key = key; this.S = SPECIES[key]; this.o = esp(key); this.vol = v; this.L = v.P.getLength(); this.s = v.s || 0; this.vs = this.v = vit; this.state = 'run'; this.slot = N.prend(key); this.att = v.att || 0; this.pose_ = this.att > 0;
-    const root = new THREE.Object3D(); root.rotation.order = 'YZX'; root.scale.setScalar(this.S.scale * rnd(.95, 1.05)); this.c = { root, fur: {}, mesh: {}, scale: root.scale.x, spec: { vit: [0, 0] }, dead: 0 }; this.pos = new V3(); this.vel = new V3(); this.ph = rnd(0, 6); this.amp = 1; this.pl = rnd(0, 9); this.bank = 0; this.fear = 0; this.fold = this.pose_ ? 1 : 0; this.place(0); this.pos.copy(root.position); root.visible = true;
+    const root = new THREE.Object3D(); root.rotation.order = 'YZX'; root.scale.setScalar(this.t0 = this.S.scale * rnd(.95, 1.05)); this.c = { root, fur: {}, mesh: {}, scale: root.scale.x, spec: { vit: [0, 0] }, dead: 0 }; this.pos = new V3(); this.vel = new V3(); this.ph = rnd(0, 6); this.amp = 1; this.pl = rnd(0, 9); this.bank = 0; this.fear = 0; this.fold = this.pose_ ? 1 : 0; this.place(0); this.pos.copy(root.position); root.visible = true;
   }
   test() { return null; }
   place(dt) {
@@ -87,7 +87,8 @@ export class Oiseau {
     const [az, dd] = G.rel(r.position); this.az2 = az; this.d = Math.hypot(dd, r.position.y - G.poste.y); this.pos.copy(r.position);
   }
   envol() { this.att = 0; this.pose_ = false; const G = this.G, P = this.c.root.position; if (this.vol.eau) { G.ripple(P.x, P.z); G.fx.burst(P, 'water', 12); const [a, d] = G.rel(P); audio.splash(a, d); } }
-  fin(a, b) { const r = this.c.root; r.updateMatrix(); const [az, dd] = this.G.rel(r.position); this.az2 = az; this.d = Math.hypot(dd, r.position.y - this.G.poste.y); this.pos.copy(r.position); this.N.pose(this.key, this.slot, r.matrix, a, b, this.fold); }
+  fin(a, b) { const r = this.c.root; r.scale.setScalar(this.t0 * (1 + .95 * clamp(((this.d || 0) - 18) / 42))); r.updateMatrix(); // de loin, un peu plus gros que nature : on doit le voir au téléphone
+     const [az, dd] = this.G.rel(r.position); this.az2 = az; this.d = Math.hypot(dd, r.position.y - this.G.poste.y); this.pos.copy(r.position); this.N.pose(this.key, this.slot, r.matrix, a, b, this.fold); }
   plumes(n, dir, k = 1) { const c = C(this.o.plume), P = this.c.root.position; for (let i = 0; i < n; i++) { const b = rnd(.7, 1.3); this.G.fx.add({ x: P.x + rnd(-.2, .2), y: P.y + rnd(-.2, .2), z: P.z + rnd(-.2, .2), vx: dir.x * rnd(1, 9) * k + rnd(-1.6, 1.6) + this.vel.x * .3, vy: dir.y * rnd(0, 5) * k + rnd(-.8, 1.8), vz: dir.z * rnd(1, 9) * k + rnd(-1.6, 1.6) + this.vel.z * .3, g: .75, drag: 2.6, life: rnd(1.3, 3.2), s0: .10, s1: .10, k: 1, r: c.r * b, gr: c.g * b, b: c.b * b, vr: rnd(-6, 6) }); } for (let i = 0; i < 4; i++) this.G.fx.add({ x: P.x, y: P.y, z: P.z, vx: dir.x * rnd(1, 4), vy: rnd(-.2, .6), vz: dir.z * rnd(1, 4), drag: 2.4, life: rnd(.4, .9), s0: .25, s1: 1.1, r: c.r, gr: c.g, b: c.b, a: .34 }); }
   /** mort : 'raide' il tombe comme une pierre, 'chandelle' il monte puis tombe, 'desaile' il descend en vrille */
   tue(sty, dir) { this.state = 'dead'; this.sty = sty; this.dir = dir; this.tm = 0; this.sp = new V3(rnd(-9, 9), rnd(-4, 4), rnd(-10, 10)); if (sty === 'chandelle') this.vel.multiplyScalar(.25); else this.vel.addScaledVector(dir, 2.5); this.nb = 0; this.plumes(sty === 'desaile' ? 12 : 26, dir); }

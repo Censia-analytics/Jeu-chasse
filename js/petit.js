@@ -51,7 +51,7 @@ const CHASSES = {
 export class Petit {
   constructor(G) { this.G = G; this.n = 0; this.att = .5; this.pris = 0; this.gerbes = []; this.apresfin = 3.6; this.L = []; this.vus = 0; this.leve = 0; this.pleins = 0; }
   debut() {
-    const G = this.G; this.id = G.hunt.id; this.h = CHASSES[this.id]; this.nv = NIV[G.level]; G.hunt.duree = 1e9; G.limite = 1.7; G.haut = 1.32; G.loin = 75; G.H.sway *= .25; G.scoped = false; G.sk = 0; this.frein = 1; this.imp = this.mire = this.dev = null; G.pitch = this.h.cabane ? .02 : .10; G.ui.scope(false); if (G.world.mirador) G.world.mirador.visible = false; for (const s of G.world.stakes || []) s.visible = false; if (G.world.birds) G.world.birds.visible = false; this.h.poste(G.poste); this.N = new Nuee(G.eng.scene);
+    const G = this.G; this.id = G.hunt.id; this.h = CHASSES[this.id]; this.nv = NIV[G.level]; G.hunt.duree = 1e9; G.limite = 1.7; G.haut = 1.32; G.loin = 75; G.H.sway *= .25; G.scoped = false; G.sk = 0; G.pitch = this.h.cabane ? .02 : .10; G.ui.scope(false); if (G.world.mirador) G.world.mirador.visible = false; for (const s of G.world.stakes || []) s.visible = false; if (G.world.birds) G.world.birds.visible = false; this.h.poste(G.poste); this.N = new Nuee(G.eng.scene);
     if (this.h.cabane) { this.cimes = G.world.allTrees.filter((t) => { const d = Math.hypot(t.x - G.poste.x, t.z - G.poste.z); return d > 17 && d < 62 && t.z < -8 && Math.abs(t.x) < 45 && t.s > .7; }).map((t) => [t.x, height(t.x, t.z) + G.world.geo[t.k].h * t.s * .985, t.z]).filter((t) => t[1] > 9.5).slice(0, 14); if (this.cimes.length < 2) this.cimes.push([-14, 13, -46], [12, 13, -44]); this.cabane(); }
   }
   /** la cabane perchée : un garde-corps de branches et de feuillage */
@@ -65,14 +65,10 @@ export class Petit {
     const G = this.G; this.tw += dt; const viv = this.L.filter((a) => a.state === 'run'); if (this.leve > 0 && (this.leve -= dt) <= 0) { this.annonce('Envol !'); audio.rumble?.(0, 30); }
     if (!viv.length || (this.tw > 11 && viv.length < 3 && this.n < TOT)) { if ((this.att -= rdt) < 0 && !this.gerbes.length) { this.att = 1.3; if (this.n >= TOT) { if (!viv.length) G.finish(); } else this.suite(); } }
     if (G.animals.length > 40) { const x = G.animals.find((a) => a.pose || a.nage); if (x) { x.dispose(); x.state = 'gone'; } }
-    this.plombs(dt); this.guide(dt); if (this.imp && (this.imp.t -= rdt) < 0) this.imp = null;
+    this.plombs(dt);
   }
   /** où viser : le point que l'oiseau aura atteint quand les plombs arriveront */
   avance(a) { const o = this.G.cam.position, P = a.c.root.position, q = P.clone(); if (a.att > 0) return q; for (let i = 0; i < 2; i++) q.copy(P).addScaledVector(a.vel, q.distanceTo(o) / this.nv.plomb + .012); return q; }
-  guide() {
-    const G = this.G, o = G.cam.position, D = G.cam.getWorldDirection(new V3()); let B = null, m = 9, vu = null, mv = 9; for (const a of this.L) { if (a.state !== 'run' || a.d > 62) continue; const w = a.c.root.position.clone().sub(o).normalize().angleTo(D); if (w < mv) { mv = w; vu = a; } if (a.att > 0 && a.vol.eau) continue; if (w < m) { m = w; B = a; } }
-    this.mire = vu ? vu.c.root.position : null; this.dev = null; this.frein = 1; if (!B || m > .42 || G.level === 'difficile') return; const q = this.avance(B); this.dev = { de: B.c.root.position, a: q }; const e = q.clone().sub(o).normalize().angleTo(D); if (e < .055 && G.scoped) this.frein = .55;
-  }
   rayon(k) { return (.46 + .017 * k) * this.G.rf.serre * this.nv.gerbe; }
   /** le coup part : une gerbe qui s'ouvre et avance, elle n'arrive pas tout de suite */
   gerbe(p, dir) { const G = this.G; let kz = 28, mz = .16; for (const a of this.L) if (a.state === 'run') { const v = this.avance(a).sub(p), d = v.length(), w = v.angleTo(dir); if (w < mz && d < 70) { mz = w; kz = d; } } this.gerbes.push({ p, dir, r: 0, n: 0, best: null, res: 0, kz }); for (let i = 0; i < 9; i++) { const v = dir.clone().add(new V3(rnd(-.02, .02), rnd(-.02, .02), rnd(-.02, .02))).multiplyScalar(rnd(60, 90)); G.fx.add({ x: p.x + dir.x * 1.6, y: p.y + dir.y * 1.6 - .06, z: p.z + dir.z * 1.6, vx: v.x, vy: v.y, vz: v.z, drag: .4, life: .28, s0: .02, s1: .05, k: 2, r: 1.6, gr: 1.3, b: .8 }); } if (this.L.some((a) => a.att > 0 && a.vol.eau)) { for (const a of this.L) if (a.att > 0 && a.vol.eau) a.att = rnd(.02, .4); if (this.leve > 0) { this.leve = 0; this.annonce('Envol !', 'On ne tire pas un canard posé'); } } }
@@ -80,18 +76,16 @@ export class Petit {
     const G = this.G, F = G.rf, A = G.cal; for (const s of this.gerbes) {
       const r0 = s.r, r1 = s.r += this.nv.plomb * dt; if (r0 < s.kz && r1 >= s.kz) this.nuage(s); for (const a of this.L) {
         if (a.state !== 'run') continue; const e = a.c.root.position.clone().sub(s.p), k = e.dot(s.dir); if (k < r0 || k >= r1 || k > 78) continue; if (a.att > 0 && a.vol.eau) continue; e.addScaledVector(s.dir, -k); const R = this.rayon(k), q = e.length(), g = 2.7 * A.n * CORPS[a.key] * Math.exp(-1.9 * q * q / (R * R)) * clamp(1.25 - (k - 18) * .021, .25, 1.25) * rnd(.85, 1.15);
-        if (!s.best || q < s.best.q) { s.best = { q, a, e }; }
+        
         if (g >= .85) { s.n++; this.prise(a, k, g > 1.55 && q < R * .5 ? 2 : 1, s); } else if (g >= .40) { s.res = 1; a.plumes(9, s.dir, .6); a.touche = (a.touche || 0) + g; const [az, d] = G.rel(a.c.root.position); audio.smack(az, d, 'corps', 0, .4); if (a.touche > .8) { s.n++; this.prise(a, k, 0, s); } else { a.vs *= .8; G.ui.mark?.('blesse'); G.ui.toast('Quelques plumes', 'warn', '', 'il vole encore'); } }
       }
-      if (r1 > 80) { s.fini = 1; if (s.n) G.hits++; else if (!s.res && s.best && !G.over) { const { q, a, e } = s.best; if (this.imp && q < 14) { // écart vu par le tireur : d'abord devant ou derrière dans le sens du vol, sinon de côté
-        const X = new V3(-s.dir.z, 0, s.dir.x).normalize(), Y = new V3().crossVectors(X, s.dir), x = -e.dot(X), y = -e.dot(Y), vx = a.vel.dot(X), vy = a.vel.dot(Y), v = Math.hypot(vx, vy), av = v > 2.5 ? (x * vx + y * vy) / v : 0, m = Math.max(Math.abs(x), Math.abs(y)); this.imp.txt = `${q.toFixed(1).replace('.', ',')} m ${Math.abs(av) > q * .65 ? (av < 0 ? 'derrière' : 'trop devant') : m === Math.abs(x) ? (x > 0 ? 'à droite' : 'à gauche') : y > 0 ? 'trop haut' : 'trop bas'}`; this.imp.t = 1.5; } G.belles = 0; } }
+      if (r1 > 80) { s.fini = 1; if (s.n) G.hits++; else if (!s.res) G.belles = 0; }
     } this.gerbes = this.gerbes.filter((s) => !s.fini);
   }
-  /** la gerbe se voit : un nuage de plombs et son cercle, à la distance de l'oiseau visé */
+  /** la gerbe se voit : un nuage de plombs, à la distance de l'oiseau visé */
   nuage(s) {
     const G = this.G, P = s.p.clone().addScaledVector(s.dir, s.kz), R = this.rayon(s.kz), X = new V3(s.dir.z, 0, -s.dir.x).normalize().negate(), Y = new V3().crossVectors(X, s.dir), v = s.dir.clone().multiplyScalar(14); if (Y.y < 0) Y.negate();
     for (let i = 0; i < 70; i++) { const a = Math.random() * 6.283, q = R * 1.05 * Math.sqrt(-Math.log(1 - Math.random() * .92)) * .62, x = Math.cos(a) * q, y = Math.sin(a) * q; G.fx.add({ x: P.x + X.x * x + Y.x * y, y: P.y + X.y * x + Y.y * y, z: P.z + X.z * x + Y.z * y, vx: v.x + X.x * x, vy: v.y + y, vz: v.z + X.z * x, drag: 2, life: rnd(.35, .6), s0: .05 + s.kz * .0022, s1: .04 + s.kz * .0018, k: 1, r: .10, gr: .07, b: .05 }); }
-    this.imp = { P, t: .55, txt: '', sous: '', R };
   }
   prise(a, d, Q, s) {
     const G = this.G, S = a.S, el = Math.asin(clamp(s.dir.y, -1, 1)), roi = el > 1.0, posee = a.att > 0, vite = G.time - (this.tk ?? -9) < 2.4; G.combo = vite ? G.combo + 1 : 1; this.tk = G.time; const n = G.combo; this.pris++; this.prisV++;

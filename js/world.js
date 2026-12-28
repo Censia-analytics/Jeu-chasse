@@ -45,13 +45,14 @@ RELIEF.layon = {
   open(x, z) { const w = wob(x, z), r = Math.hypot(x, z); return Math.max(10.5 - r + w * .15, r < 190 ? 5.4 - allee3(x, z) + w * .07 : -99); },
 };
 /** Blocs de maïs laissés sur pied : [x0, x1, z0, z1] */
-export const MAIS = [[13, 40, -29, -21], [-66, -26, -57, -47], [18, 70, -92, -82]];
-export const dansMais = (x, z) => MAIS.some(([a, b, c, d]) => x > a && x < b && z > c && z < d);
+export const MAIS = { plaine: [[13, 40, -29, -21], [-66, -26, -57, -47], [18, 70, -92, -82]], champ: [[-30, 30, -62, -22]] };
+export const dansMais = (x, z) => (MAIS[lieu] || []).some(([a, b, c, d]) => x > a && x < b && z > c && z < d);
 RELIEF.plaine = {
   eye: 4.75, tz: -21, box: [-135, -165, 270, 200], pond: null,
   h(x, z) { return (1.0 * Math.sin(x * .021 + .8) * Math.sin(z * .026 + .5) + .10 * Math.sin(x * .16 + z * .12) + .028 * Math.max(0, -z - 18)) * smooth(3, 16, Math.hypot(x, z)); },
   open(x, z) { const w = wob(x, z); return Math.min(128 - Math.abs(x) + w, 132 + z + w, 26 - z); },
 };
+RELIEF.champ = RELIEF.plaine; // la même plaine, avec un grand champ de maïs au milieu
 let REL = RELIEF.sologne;
 export function setLieu(n) { lieu = n; REL = RELIEF[n]; EYE = REL.eye; TZ = REL.tz; Object.assign(POND, REL.pond || { x: 9999, z: 9999, rx: 1, rz: 1, y: -99 }); U.uShadeBox.value.set(...REL.box); }
 /** distance signée à la lisière : positif à découvert, négatif sous bois */
@@ -74,6 +75,10 @@ MOODS.nuit = { az: 38, alt: 5, sun: C(.7, .42, .36), sky: C(.30, .36, .58), gnd:
 MOODS.layon = { ...MOODS.matin, lieu: 'layon', az: 30, alt: 38, hemi: 1.95, expo: 1.12, fd: [.0022, .004, .4] };
 MOODS.plaine = { ...MOODS.matin, lieu: 'plaine', az: -58, alt: 21, sun: C(4.5, 3.2, 1.85), hor: C(.72, .74, .80), fog: C(.50, .55, .62), fogSun: C(.60, .40, .20), fd: [.0013, .0008, .3], cloud: .42, leaf: .15, motes: .5 };
 MOODS.lune = { ...MOODS.nuit, az: 48, alt: 34, sun: C(1.25, 1.55, 2.15), sky: C(.34, .46, .78), gnd: C(.16, .18, .24), hemi: 1.5, zen: C(.02, .05, .15), hor: C(.13, .20, .36), fog: C(.10, .16, .27), fogSun: C(.22, .32, .50), fd: [.0024, .008, .40], expo: 1.25 };
+MOODS.plainesoir = { ...MOODS.plaine, az: -38, alt: 9, sun: C(4.6, 2.0, .75), sky: C(.48, .44, .62), gnd: C(.34, .20, .12), hemi: 1.3, zen: C(.10, .14, .36), hor: C(1.30, .60, .28), fog: C(.46, .34, .34), fogSun: C(1.6, .66, .22), fd: [.0018, .0016, .3], cloud: .7, expo: 1.1 };
+MOODS.champ = { ...MOODS.plaine, lieu: 'champ', az: 64, alt: 26 };
+MOODS.mais = { ...MOODS.nuit, lieu: 'champ', az: 48, alt: 34, sun: C(1.25, 1.5, 2.0), sky: C(.36, .46, .74), gnd: C(.2, .19, .2), hemi: 1.7, zen: C(.02, .05, .15), hor: C(.13, .20, .36), fog: C(.10, .15, .25), fogSun: C(.22, .32, .50), fd: [.0018, .002, .3], expo: 1.6 };
+MOODS.orage = { ...MOODS.soir, az: 34, alt: 12, sun: C(2.6, 1.5, .9), sky: C(.42, .46, .58), gnd: C(.22, .17, .13), hemi: 1.25, zen: C(.07, .09, .15), hor: C(.55, .36, .28), fog: C(.30, .29, .33), fogSun: C(.9, .40, .18), fd: [.0045, .012, .5], cloud: .97, expo: 1.15, sat: .92, con: 1.2, rays: .7, wind: 1.7 };
 MOODS.nuitneige = { ...MOODS.nuit, snow: 1, leaf: 0, hor: C(.30, .24, .28), fog: C(.10, .12, .18), expo: 1.1 };
 
 // Montería : le versant est éclairé de côté, dans le dos du poste
@@ -166,7 +171,7 @@ function africain(kind, seed) {
 /** Rocher : icosaèdre bosselé */
 function rocher(seed) { const g = new THREE.IcosahedronGeometry(1, 2), P = g.attributes.position, R = rng(seed), k = Array.from({ length: 7 }, () => { const d = new V3(R() - .5, R() - .5, R() - .5).normalize(); return [d, .55 + R() * .35]; }), v = new V3(); for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i); for (const [d, o] of k) { const q = v.dot(d); if (q > o) v.addScaledVector(d, (o - q) * .85); } v.multiplyScalar(1 + .05 * Math.sin(v.x * 9 + v.y * 7) * Math.sin(v.z * 8)); P.setXYZ(i, v.x, v.y * .78, v.z); } g.computeVertexNormals(); return g; }
 const ESS = { sologne: ['oakA', 'oakB', 'oakC', 'birchA', 'birchB', 'pineA', 'pineB', 'spruce'], monteria: ['oakA', 'oakB', 'oakC', 'pineA', 'pineB'], savane: ['acaciaA', 'acaciaA2', 'acaciaB', 'baobab', 'oakC'] };
-ESS.layon = ESS.plaine = ESS.sologne;
+ESS.layon = ESS.plaine = ESS.champ = ESS.sologne;
 const persistant = (k) => /pine|spruce/.test(k);
 
 // sols : litière et layons de Sologne, terre ocre et pierres de la sierra, sable et herbe rase de la savane
@@ -218,7 +223,7 @@ export class World {
   }
   /** Change de lieu ; le construit la première fois. */
   place(n) {
-    if (n === this.lieu) return; const K = ['group', 'trunks', 'far', 'decid', 'shadeSrc', 'allTrees', 'grass', 'push', 'waterMesh', 'mirador', 'ground']; const o = this.lieux[this.lieu] = {}; for (const k of K) o[k] = this[k]; this.group.visible = false;
+    if (n === this.lieu) return; const K = ['group', 'trunks', 'far', 'decid', 'shadeSrc', 'allTrees', 'grass', 'push', 'waterMesh', 'mirador', 'ground', 'epis']; const o = this.lieux[this.lieu] = {}; for (const k of K) o[k] = this[k]; this.group.visible = false;
     this.lieu = n; this.fr = !/monteria|savane/.test(n); setLieu(n); this.vars = ESS[n]; this._snow = false; U.uSnow.value = 0; const d = this.lieux[n];
     if (d) { for (const k of K) this[k] = d[k]; this.group.visible = true; this.impostors(); }
     else {
@@ -228,6 +233,7 @@ export class World {
     this.skyU.uRel.value = n === 'monteria' ? 1 : n === 'savane' ? 2 : 0; this.nappes(); if (this.waterM) this.waterM.uniforms.eye.value.set(0, 2 * POND.y - EYE, 0);
   }
   /** le pays du terrain courant */
+  get plat() { return this.lieu === 'plaine' || this.lieu === 'champ'; }
   get pays() { return this.fr ? 'sologne' : this.lieu; }
   sky() {
     this.skyU = { uZen: { value: C(0, 0, 0) }, uHor: { value: C(0, 0, 0) }, uSc: { value: C(0, 0, 0) }, uCl: { value: .5 }, uRel: { value: 0 } };
@@ -248,11 +254,11 @@ export class World {
   }
   terrain() {
     // maille plus serrée près du mirador
-    const nx = this.lieu === 'monteria' ? 200 : 170, nz = nx, sol = SOL[this.lieu], g = new THREE.PlaneGeometry(1, 1, nx, nz), P = g.attributes.position, A = new Float32Array(P.count * 2);
+    const nx = this.lieu === 'monteria' ? 200 : 170, nz = nx, sol = SOL[this.plat ? 'plaine' : this.lieu], g = new THREE.PlaneGeometry(1, 1, nx, nz), P = g.attributes.position, A = new Float32Array(P.count * 2);
     for (let i = 0; i < P.count; i++) { const u = P.getX(i) * 2, v = P.getY(i) * 2; const x = Math.sign(u) * (Math.abs(u) * 60 + Math.pow(Math.abs(u), 3) * 130), z = v > 0 ? -(v * 95 + v * v * v * 190) : -v * 60; P.setXYZ(i, x, height(x, z), z); const o = openness(x, z); A[i * 2] = clamp(o / 14 + .5); A[i * 2 + 1] = clamp(pondD(x, z) / 3); }
     g.setAttribute('sp', new THREE.BufferAttribute(A, 2)); g.computeVertexNormals();
     const m = patch(new THREE.MeshStandardMaterial({ roughness: 1 }), {
-      key: 'ground' + this.lieu, uniforms: { tL: { value: load('litter') }, tG: { value: load('grass') }, tS: { value: load('sand') }, tN: { value: load('litterN', false) } }, vpars: 'attribute vec2 sp;varying vec2 vSp;', vert: 'vSp=sp;',
+      key: 'ground' + (this.plat ? 'plaine' : this.lieu), uniforms: { tL: { value: load('litter') }, tG: { value: load('grass') }, tS: { value: load('sand') }, tN: { value: load('litterN', false) } }, vpars: 'attribute vec2 sp;varying vec2 vSp;', vert: 'vSp=sp;',
       fpars: 'uniform sampler2D tL,tG,tS,tN;varying vec2 vSp;float gWet,gSnow;',
       color: SOL.tete + sol + 'diffuseColor.rgb=c;',
       rough: 'roughnessFactor=mix(mix(.95,.42,gWet),.62,gSnow);',
@@ -292,9 +298,9 @@ export class World {
       if (o > -9 && R() < .30) put(x + 2, z + 1.5, 'spruce', .22 + R() * .28);
     }
     // quelques arbres isolés dans la clairière
-    const SEULS = { layon: [], plaine: [[-52, -74, 'oakB', 1.15], [44, -106, 'oakA', 1.1], [84, -58, 'oakC', 1.05], [-88, -40, 'birchA', 1], [-92, -43, 'birchB', .9], [6, -121, 'pineA', .9]] }[this.lieu];
+    const SEULS = { layon: [], plaine: [[-52, -74, 'oakB', 1.15], [44, -106, 'oakA', 1.1], [84, -58, 'oakC', 1.05], [-88, -40, 'birchA', 1], [-92, -43, 'birchB', .9], [6, -121, 'pineA', .9]], champ: [[84, -58, 'oakC', 1.05], [-88, -40, 'birchA', 1], [6, -121, 'pineA', .9], [-74, -108, 'oakB', 1.2]] }[this.lieu];
     for (const [x, z, k, s] of SEULS || [[-13, -46, 'birchA', .9], [-10.5, -47.5, 'birchB', .85], [36, -41, 'pineB', 1.05], [39, -44, 'pineA', .9], [58, -25, 'oakB', 1.0], [-61, -20, 'birchA', 1], [-63.5, -22, 'birchB', .9], [-53, -50, 'spruce', .5], [25, -52, 'spruce', .33], [47, -54, 'birchB', .9]]) put(x, z, k, s);
-    if (this.lieu === 'plaine') for (const [a, b, z] of [[-118, -72, -84], [70, 122, -72]]) for (let x = a; x < b; x += 3.1) put(x, z + Math.sin(x) * 1.2, 'bush', .7 + R() * .5);
+    if (this.plat) for (const [a, b, z] of [[-118, -72, -84], [70, 122, -72]]) for (let x = a; x < b; x += 3.1) put(x, z + Math.sin(x) * 1.2, 'bush', .7 + R() * .5);
     else for (let i = 0; i < q.bush; i++) { const x = (R() - .5) * 190, z = -66 + R() * 70, o = openness(x, z); if (o > 1.5 || o < -7) { if (R() < .9) i -= .7; continue; } put(x, z, 'bush', .55 + R() * .6); }
     }
     this.nearList = near; const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), Y = new V3(0, 1, 0); this.shadeSrc = [];
@@ -350,7 +356,7 @@ export class World {
     const R = rng(7), L = [], add = (x, z, c, w, h, col) => L.push([x, z, c, w * (.75 + R() * .5), h * (.7 + R() * .6), R() * 6.28, col]);
     const Q = this.q.grass, onPath = (x, z) => Math.abs(z - pathZ(x)) < 2.3 || (z < -13 && Math.abs(x - alleeX(z)) < 2.0), heath = (x, z) => Math.sin(x * .11 + 1) + Math.sin(z * .17 + x * .05) + .6 * Math.sin(x * .29 - z * .2);
     const tryN = (N_, f) => { let i = 0, t = 0; while (i < N_ && t < N_ * 14) { t++; const x = (R() - .5) * 184, z = 6 - R() * 72; if (Math.hypot(x, z) < 3.2) continue; if (f(x, z)) i++; } };
-    if (this.lieu === 'monteria') this.jaral(add, R, Q); else if (this.lieu === 'savane') this.herbes(add, R, Q); else if (this.lieu === 'layon') this.sousbois(add, R, Q); else if (this.lieu === 'plaine') this.chaumes(add, R, Q); else {
+    if (this.lieu === 'monteria') this.jaral(add, R, Q); else if (this.lieu === 'savane') this.herbes(add, R, Q); else if (this.lieu === 'layon') this.sousbois(add, R, Q); else if (this.plat) this.chaumes(add, R, Q); else {
     tryN(13500 * Q, (x, z) => { const o = openness(x, z); if (o < -1.5 || onPath(x, z) || inPond(x, z, 1.08) || heath(x, z) < -.9) return 0; const k = .8 + R() * .5; const lo = R() < .45 ? .5 : 1; add(x, z, 0, 1.12 * (.6 + .4 * lo), .74 * lo, C(k, k * (.95 + R() * .15), k * .85)); return 1; });
     tryN(2600 * Q, (x, z) => { const o = openness(x, z); if (heath(x, z) > -.75 || o < 1 || onPath(x, z) || inPond(x, z, 1.2)) return 0; const k = .75 + R() * .5; add(x, z, 2, 1.0, .5, C(k, k, k)); return 1; });
     tryN(3400 * Q, (x, z) => { const o = openness(x, z); if (o > 2.2 + 1.5 * Math.sin(x * .3) || o < -9 || onPath(x, z)) return 0; const k = .7 + R() * .5, gr = R() < .22; add(x, z, 1, 1.5, 1.0, gr ? C(k * .55, k * .95, k * .5) : C(k, k * (.85 + R() * .3), k * .9)); return 1; });
@@ -358,12 +364,12 @@ export class World {
     for (let i = 0; i < 700 * Q; i++) { const z = -64 - R() * 150, x = alleeX(z) + (R() < .5 ? -1 : 1) * (2.6 + R() * 4); add(x, z, R() < .6 ? 0 : 1, 1.2, .8, C(.95, .9, .8)); }
     }
     const im = this.grass = new THREE.InstancedMesh(g, null, L.length), cell = new Float32Array(L.length), M = new THREE.Matrix4(), q = new THREE.Quaternion(), Y = new V3(0, 1, 0); L.sort((a, b) => Math.hypot(a[0], a[1]) - Math.hypot(b[0], b[1]));
-    L.forEach((o, i) => { M.compose(new V3(o[0], height(o[0], o[1]) - .03, o[1]), q.setFromAxisAngle(Y, o[5]), new V3(o[3], o[4], o[3])); im.setMatrixAt(i, M); im.setColorAt(i, o[6]); cell[i] = o[2]; }); g.setAttribute('cell', new THREE.InstancedBufferAttribute(cell, 1));
+    this.epis = []; L.forEach((o, i) => { if (o[2] === 3 && this.lieu === 'champ') this.epis.push([i, o[0], o[1]]); M.compose(new V3(o[0], height(o[0], o[1]) - .03, o[1]), q.setFromAxisAngle(Y, o[5]), new V3(o[3], o[4], o[3])); im.setMatrixAt(i, M); im.setColorAt(i, o[6]); cell[i] = o[2]; }); g.setAttribute('cell', new THREE.InstancedBufferAttribute(cell, 1));
     im.material = patch(new THREE.MeshLambertMaterial({ map: load('cards'), alphaTest: .36, side: THREE.DoubleSide, alphaToCoverage: true }), {
-      key: 'plants' + (this.fr), vpars: 'attribute float cell;varying vec2 vU;varying float vH;uniform vec3 uPush[4];uniform vec4 uClear;', uniforms: { uPush: { value: this.push = [0, 1, 2, 3].map(() => new V3(999, 0, 0)) } },
+      key: 'plants' + (this.fr), vpars: 'attribute float cell;varying vec2 vU;varying float vH;uniform vec3 uPush[8];uniform vec4 uClear;', uniforms: { uPush: { value: this.push = [0, 1, 2, 3, 4, 5, 6, 7].map(() => new V3(999, 0, 0)) } },
       vert: `vec2 cc=vec2(mod(cell,2.),1.-floor(cell/2.));vU=(uv*.985+.0075+cc)*.5;vH=uv.y;vec3 gp=instanceMatrix[3].xyz;
         float gu=sin(uTime*1.3+gp.x*.22+gp.z*.17)*.5+.5*sin(uTime*2.7+gp.x*.9);vec2 bend=vec2(.13,.05)*uWind*(gu+.4)*uv.y*uv.y;
-        for(int i=0;i<4;i++){vec2 e=gp.xz-uPush[i].xy;float d=length(e);bend+=e/(d+.05)*smoothstep(1.7,.2,d)*.7*uv.y*uPush[i].z;}
+        for(int i=0;i<8;i++){vec2 e=gp.xz-uPush[i].xy;float d=length(e);bend+=e/(d+.05)*smoothstep(1.7,.2,d)*.7*uv.y*uPush[i].z;}
         mat3 im3=mat3(instanceMatrix);transformed+=(vec3(bend.x,-dot(bend,bend)*.4,bend.y)*im3)/dot(im3[0],im3[0])*.8;
         if(uClear.w>0.){vec2 ca=cameraPosition.xz,cd=uClear.xz-ca;float cs=clamp(dot(gp.xz-ca,cd)/max(dot(cd,cd),.01),0.,1.);transformed*=mix(1.,.16,uClear.w*smoothstep(1.7,.8,length(gp.xz-ca-cd*cs)));}`,
       fpars: 'varying vec2 vU;varying float vH;',
@@ -403,7 +409,7 @@ export class World {
     for (let i = 0; i < 9; i++) { const p = new THREE.Mesh(new THREE.BoxGeometry(.2, .04, 1.95), wood); p.position.set(-w + .02 + i * .21, F, .25); p.receiveShadow = p.castShadow = true; G.add(p); }
     for (let i = 0; i < 8; i++) G.add(log([-.3, .35 + i * .38, z1 + .95 - i * .1], [.3, .35 + i * .38, z1 + .95 - i * .1], .028)); for (const x of [-.3, .3]) G.add(log([x, 0, z1 + 1.04], [x, F + .7, z1 + .1], .04));
     const seat = new THREE.Mesh(new THREE.BoxGeometry(1.5, .05, .34), wood); seat.position.set(0, F + .5, .75); G.add(seat);
-    if (this.lieu === 'plaine') this.bottes(); else if (this.lieu === 'layon') { /* rien de plus : la forêt */ } else if (this.fr) {
+    if (this.plat) this.bottes(); else if (this.lieu === 'layon') { /* rien de plus : la forêt */ } else if (this.fr) {
     // tas de bois au bord du layon
     const R = rng(3), pile = new THREE.Group(), end = new THREE.MeshStandardMaterial({ color: C(.55, .36, .19), roughness: .9 }); patch(end, { key: 'cut', color: 'float rg=length(vWP.yz*1.);diffuseColor.rgb*=.8+.35*sin(vn(vWP.yz*14.)*20.);' });
     const lg = new THREE.CylinderGeometry(1, 1, 3.4, 12, 1); for (let r = 0; r < 4; r++) for (let i = 0; i < 8 - r; i++) { const ra = .19 + R() * .05, m = new THREE.Mesh(lg, [wood, end, end]); m.scale.set(ra, 1, ra); m.rotation.z = Math.PI / 2; m.rotation.y = 0; m.position.set((R() - .5) * .25, .2 + r * .37, i * .46 + r * .23); m.castShadow = m.receiveShadow = true; pile.add(m); }
@@ -446,12 +452,12 @@ export class World {
   /** Chaumes ras, repousses, et maïs sur pied d'où sortent les compagnies. */
   chaumes(add, R, Q) {
     let i = 0, t = 0; const N = 11000 * Q; while (i < N && t < N * 9) { t++; const z = 5 - Math.pow(R(), 1.35) * 122, x = (R() - .5) * (70 + -z * 1.5); if (Math.hypot(x, z) < 3.2 || dansMais(x, z)) continue; const ro = (x * .94 + z * .34) * 1.19; if (Math.abs(ro - Math.round(ro)) > .28 && z > -45) continue; const k = .9 + R() * .5, v = Math.sin(x * .06 + 2) + Math.sin(z * .07 + x * .03) > 1.05; const pr = Math.hypot(x, z) < 26; add(x, z, 0, z < -50 ? 1.2 : pr ? .42 : .7, v ? .42 : pr ? .24 : .27, v ? C(k * .75, k * 1.0, k * .5) : C(k * 1.45, k * 1.25, k * .78)); i++; }
-    for (const [a, b, c, d] of MAIS) for (let x = a; x < b; x += .92) for (let z = c; z < d; z += 1.15 / Math.sqrt(Q)) { const k = .8 + R() * .4; add(x + (R() - .5) * .4, z + (R() - .5) * .5, 3, 1.35, 2.1, C(k * 1.25, k * 1.02, k * .62)); }
+    for (const [a, b, c, d] of MAIS[this.lieu]) for (let x = a; x < b; x += .92) for (let z = c; z < d; z += 1.15 / Math.sqrt(Q)) { const k = .8 + R() * .4; add(x + (R() - .5) * .4, z + (R() - .5) * .5, 3, 1.35, 2.1, C(k * 1.25, k * 1.02, k * .62)); }
   }
   /** Bottes de paille rondes, éparpillées sur la plaine. */
   bottes() {
     const m = patch(new THREE.MeshStandardMaterial({ roughness: 1 }), { key: 'paille', color: 'diffuseColor.rgb=mix(vec3(.62,.43,.18),vec3(.86,.66,.32),vn(vWP.xy*vec2(9.,26.)+vWP.z*17.))*(.72+.4*vn(vWP.zy*vec2(30.,8.)));' }), g = new THREE.CylinderGeometry(.82, .82, 1.35, 26, 1).rotateZ(Math.PI / 2), R = rng(8);
-    for (const [x, z] of [[-9, -24], [-22, -34], [9, -41], [-38, -28], [29, -48], [-14, -63], [46, -62], [2, -80], [-40, -92], [60, -40], [-62, -66], [22, -112], [-20, -108]]) { const o = new THREE.Mesh(g, m); o.position.set(x, height(x, z) + .74, z); o.rotation.y = R() * 3.1; o.castShadow = o.receiveShadow = true; this.group.add(o); this.trunks.push([x, z, .85, Math.hypot(x, z), height(x, z) + 1.5]); }
+    for (const [x, z] of this.lieu === 'champ' ? [[-70, -30], [-62, -70], [66, -24], [72, -66], [38, -98], [-34, -100], [4, -92], [60, -84]] : [[-9, -24], [-22, -34], [9, -41], [-38, -28], [29, -48], [-14, -63], [46, -62], [2, -80], [-40, -92], [60, -40], [-62, -66], [22, -112], [-20, -108]]) { const o = new THREE.Mesh(g, m); o.position.set(x, height(x, z) + .74, z); o.rotation.y = R() * 3.1; o.castShadow = o.receiveShadow = true; this.group.add(o); this.trunks.push([x, z, .85, Math.hypot(x, z), height(x, z) + 1.5]); }
   }
   /** Chênes verts de la sierra : bouquets serrés, arbres isolés, pins sur la crête. */
   encinar(put, R) {

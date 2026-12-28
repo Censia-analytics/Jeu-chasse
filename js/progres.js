@@ -6,24 +6,27 @@ export const FINIS = {
   bois: { nom: 'Noyer', t: 'linear-gradient(135deg,#8a5a34,#4d2d17)' },
   nuit: { nom: 'Noir de nuit', c: [0x17181c, .55, .1], a: [0x0c0d10, .35], t: 'linear-gradient(135deg,#3a3d45,#0c0d10)' },
   orange: { nom: 'Orange battue', c: [0xe2500c, .6, 0], t: 'linear-gradient(135deg,#ff8b4d,#c94306)' },
+  cuivre: { nom: 'Vieux cuivre', a: [0xb06a3c, .3], t: 'linear-gradient(135deg,#e8a576,#7c4220)' },
+  sang: { nom: 'Rouge braise', c: [0x8c1410, .5, .1], a: [0x1a1213, .35], t: 'linear-gradient(135deg,#d8402f,#5c0b08)' },
   argent: { nom: 'Argent gravé', a: [0xcdd2d8, .2], t: 'linear-gradient(135deg,#fff,#8d959e)' },
   neige: { nom: 'Blanc de neige', c: [0xdcdad2, .6, 0], a: [0x9aa0a8, .3], t: 'linear-gradient(135deg,#fff,#cfd6dc)' },
   or: { nom: 'Or du maître', a: [0xe0a92e, .2], t: 'linear-gradient(135deg,#ffe9a0,#b87c12)' },
 };
 export const GRADES = [
   { nom: 'Traqueur', xp: 0 },
-  { nom: 'Posté', xp: 2500, battue: 'ruee' },
+  { nom: 'Posté', xp: 2500, battue: 'lune' },
   { nom: 'Bon fusil', xp: 8000, fin: 'nuit' },
-  { nom: 'Fine gâchette', xp: 16000, battue: 'lune' },
+  { nom: 'Fine gâchette', xp: 16000, battue: 'jabalies' },
   { nom: 'Chef de ligne', xp: 28000, fin: 'orange' },
-  { nom: 'Piqueur', xp: 44000, battue: 'jabalies' },
+  { nom: 'Piqueur', xp: 44000, fin: 'cuivre' },
   { nom: 'Louvetier', xp: 65000, fin: 'argent' },
-  { nom: 'Grand veneur', xp: 92000, battue: 'charge' },
+  { nom: 'Grand veneur', xp: 92000, fin: 'sang' },
   { nom: 'Maître d’équipage', xp: 125000, fin: 'neige' },
   { nom: 'Légende de Sologne', xp: 170000, fin: 'or' },
 ];
 const K = (g) => g.log.filter((l) => l.key), noir = (l) => /^(sanglier|solitaire|monstre)$/.test(l.key), nb = (g, f) => K(g).filter(f).length, serie = (n) => (g) => (K(g).some((l) => l.n >= n) ? 1 : 0), MED = { bronze: 1, argent: 2, or: 3 }, med = (n) => (g) => ((MED[g.medaille] || 0) >= n ? 1 : 0);
 // n : objectif ; cum : le compte continue d'une battue à l'autre ; f : avancée dans la battue en cours
+// cache : défi d'une battue gardée en réserve
 export const DEFIS = [
   { id: 'doub', t: 'Réussir un doublé', n: 1, xp: 600, f: serie(2) },
   { id: 'sang8', t: 'Faire bouler 8 sangliers', n: 8, cum: 1, xp: 800, f: (g) => nb(g, noir) },
@@ -31,10 +34,10 @@ export const DEFIS = [
   { id: 'bronze', t: 'Gagner une médaille', n: 1, xp: 1000, f: med(1) },
   { id: 'trip', t: 'Réussir un triplé', n: 1, xp: 1200, f: serie(3) },
   { id: 'm55', t: 'Un animal à plus de 55 m', n: 1, xp: 1000, f: (g) => nb(g, (l) => l.d > 55) },
-  { id: 'vague4', t: 'Tenir jusqu’à la vague 4 de la Ruée', n: 4, xp: 1500, f: (g) => (g.hunt.ruee ? g.vague : 0) },
-  { id: 'mouf', t: '4 mouflons en Montería', n: 4, cum: 1, xp: 1200, f: (g) => nb(g, (l) => l.kind === 'mouflon') },
+  { id: 'vague4', t: 'Tenir jusqu’à la vague 4', n: 4, xp: 1500, f: (g) => (g.hunt.ruee ? g.vague : 0) },
+  { id: 'mouf', cache: 1, t: '4 mouflons en Montería', n: 4, cum: 1, xp: 1200, f: (g) => nb(g, (l) => l.kind === 'mouflon') },
   { id: 'tete', t: '2 animaux foudroyés à la tête', n: 2, cum: 1, xp: 1200, f: (g) => nb(g, (l) => l.zone === 'tete') },
-  { id: 'phaco', t: '5 phacochères au Botswana', n: 5, cum: 1, xp: 1200, f: (g) => nb(g, (l) => l.key === 'phaco') },
+  { id: 'phaco', cache: 1, t: '5 phacochères au Botswana', n: 5, cum: 1, xp: 1200, f: (g) => nb(g, (l) => l.key === 'phaco') },
   { id: 'net', t: '8 animaux sans une seule faute', n: 8, xp: 1500, f: (g) => (g.fautes ? 0 : K(g).length) },
   { id: 'leg', t: 'Un animal de légende', n: 1, xp: 2000, f: (g) => nb(g, (l) => l.legende) },
   { id: 'sang30', t: 'Faire bouler 30 sangliers', n: 30, cum: 1, xp: 2000, f: (g) => nb(g, noir) },
@@ -43,9 +46,9 @@ export const DEFIS = [
   { id: 'm100', t: 'Un animal à plus de 100 m', n: 1, xp: 2500, f: (g) => nb(g, (l) => l.d > 100) },
   { id: 'quad', t: 'Réussir un quadruplé', n: 1, xp: 2000, f: serie(4) },
   { id: 'libre', t: '4 animaux en visée libre', n: 4, xp: 2200, f: (g) => (g.arme.o === 'libre' ? K(g).length : 0) },
-  { id: 'eleph', t: 'Coucher un éléphant', n: 1, xp: 2200, f: (g) => nb(g, (l) => l.kind === 'elephant') },
+  { id: 'eleph', cache: 1, t: 'Coucher un éléphant', n: 1, xp: 2200, f: (g) => nb(g, (l) => l.kind === 'elephant') },
   { id: 'coeur10', t: '10 balles plein coffre dans une battue', n: 10, xp: 2500, f: (g) => nb(g, (l) => l.zone === 'coeur') },
-  { id: 'vague8', t: 'Tenir jusqu’à la vague 8 de la Ruée', n: 8, xp: 3000, f: (g) => (g.hunt.ruee ? g.vague : 0) },
+  { id: 'vague8', t: 'Tenir jusqu’à la vague 8', n: 8, xp: 3000, f: (g) => (g.hunt.ruee ? g.vague : 0) },
   { id: 'express', t: '5 animaux à l’express', n: 5, xp: 2500, f: (g) => (g.arme.r === 'express' ? K(g).length : 0) },
   { id: 'or', t: 'Une médaille d’or', n: 1, xp: 3000, f: med(3) },
   { id: 'norm', t: 'Une médaille en Normal ou Difficile', n: 1, xp: 3500, f: (g) => (g.level === 'facile' ? 0 : med(1)(g)) },
@@ -67,7 +70,7 @@ export class Progres {
   part(xp = this.s.xp) { const i = this.grade(xp), a = GRADES[i], b = GRADES[i + 1]; return b ? (xp - a.xp) / (b.xp - a.xp) : 1; }
   gradeDe(type, id) { return GRADES.findIndex((g) => g[type] === id); }
   ouvert(type, id) { return this.gradeDe(type, id) <= this.grade(); }
-  get actifs() { return DEFIS.filter((d) => !this.s.faits.includes(d.id)).slice(0, 3); }
+  get actifs() { return DEFIS.filter((d) => !d.cache && !this.s.faits.includes(d.id)).slice(0, 3); }
   avance(d, g) { return Math.min(d.n, (d.cum ? this.s.cum[d.id] || 0 : 0) + (g ? d.f(g) : 0)); }
   lot(i) { const g = GRADES[i]; if (!g) return ''; return g.battue ? `Nouvelle battue : ${HUNTS.find((h) => h.id === g.battue).nom}` : g.fin ? `Nouvelle finition : ${FINIS[g.fin].nom}` : ''; }
   /** clôt une battue : range les prises au carnet, valide les défis, compte l'expérience */
@@ -75,6 +78,7 @@ export class Progres {
     const avant = this.s.xp, defis = this.actifs.map((d) => { const v = this.avance(d, g); return { t: d.t, n: d.n, v, de: this.avance(d), xp: d.xp, id: d.id, cum: d.cum, ok: v >= d.n }; }); let bonus = 0;
     for (const d of defis) { if (d.ok) { this.s.faits.push(d.id); bonus += d.xp; delete this.s.cum[d.id]; } else if (d.cum) this.s.cum[d.id] = d.v; }
     const neufs = []; for (const l of K(g)) { const c = this.s.carnet[l.key]; if (!c) neufs.push(l.key); this.s.carnet[l.key] = { n: (c?.n || 0) + 1, d: Math.max(c?.d || 0, l.d), pts: Math.max(c?.pts || 0, l.pts) }; }
-    this.s.xp += score + bonus; this.save(); return { avant, apres: this.s.xp, score, bonus, defis, neufs };
+    score = Math.min(score, 15000); this.s.xp += score + bonus; this.save(); // plafonné : les longues parties ne donnent pas tous les grades d'un coup
+    return { avant, apres: this.s.xp, score, bonus, defis, neufs };
   }
 }

@@ -8,6 +8,12 @@ const TIR = {
   c7: { claque: 3700, sec: 1, souffle: 4600, corps: 160, gras: 1, long: .85, lourd: 0, salle: 1, vol: .95, echo: [[.34, .48, 1400, .9], [.78, .26, 800, 1.2]] },
   c300: { claque: 4300, sec: 1.5, souffle: 5400, corps: 150, gras: 1.5, long: 1, lourd: .2, salle: 1.2, vol: 1.08, echo: [[.30, .62, 1700, 1.0], [.66, .42, 1100, 1.2], [1.15, .20, 700, 1.3]] },
   c93: { claque: 2100, sec: .55, souffle: 2500, corps: 118, gras: 1.5, long: 1.25, lourd: .5, salle: 1.1, vol: 1.0, echo: [[.40, .55, 850, 1.2], [.92, .34, 520, 1.5]] },
+  // les fusils : moins de claquement, plus de souffle et de poitrine
+  p12: { claque: 1500, sec: .55, souffle: 2300, corps: 132, gras: 1.7, long: .95, lourd: .35, salle: 1, vol: .98, echo: [[.36, .50, 900, .9], [.82, .26, 560, 1.2]] },
+  p16: { claque: 1700, sec: .58, souffle: 2600, corps: 146, gras: 1.5, long: .85, lourd: .2, salle: .95, vol: .93, echo: [[.35, .44, 1000, .8], [.8, .2, 620, 1.1]] },
+  p20: { claque: 2100, sec: .66, souffle: 3100, corps: 164, gras: 1.25, long: .72, lourd: 0, salle: .9, vol: .88, echo: [[.33, .38, 1200, .7]] },
+  p28: { claque: 2600, sec: .74, souffle: 3700, corps: 186, gras: 1.05, long: .6, lourd: 0, salle: .8, vol: .82, echo: [[.32, .30, 1400, .6]] },
+  p410: { claque: 3300, sec: .85, souffle: 4600, corps: 220, gras: .8, long: .45, lourd: 0, salle: .65, vol: .72, echo: [[.30, .22, 1700, .45]] },
   c375: { claque: 2700, sec: 1.05, souffle: 3000, corps: 96, gras: 2.3, long: 1.6, lourd: 1, salle: 1.7, vol: 1.0, echo: [[.36, .85, 1000, 1.5], [.85, .65, 700, 1.8], [1.5, .45, 480, 2.2], [2.4, .25, 340, 2.6]] },
 };
 export const audio = {
@@ -52,6 +58,8 @@ export const audio = {
   bolt(k, m = 1) { if (!A) return; const t = now(), o = this.out(null, 0, .12, .65 + .15 * m); const c = (dt, f, v) => { dt *= m; f /= m * m; this.noise(o, t + dt, .035, 'bandpass', f, f * .7, v, 5, .0008); this.tone(o, t + dt, .03, 'square', f * .52, f * .4, v * .10, .0005); };
     if (k === 'aymar') { c(.03, 3000, .7); c(.09, 2200, .8); } else if (k === 'thibault') { c(.16, 2700, .7); this.noise(o, t + .20, .09, 'bandpass', 3600, 4800, .14, 3, .02); c(.33, 2300, .9); c(.37, 3500, .4); } else { c(.22, 2100, .8); this.noise(o, t + .28, .14, 'bandpass', 2800, 4200, .16, 3, .03); c(.45, 1800, .7); this.noise(o, t + .62, .13, 'bandpass', 4200, 2600, .16, 3, .03); c(.78, 2000, .9); c(.88, 3000, .5); }
     this.tone(o, t + (k === 'aymar' ? .5 : .62), .25, 'triangle', 5200, 4900, .05); this.tone(o, t + (k === 'aymar' ? .62 : .8), .16, 'triangle', 5600, 5300, .035); },
+  /** la pompe : le fût recule, puis revient */
+  pompe() { if (!A) return; const t = now(), o = this.out(null, 0, .14, .95); for (const [d, f] of [[0, 1500], [.13, 2100]]) { this.noise(o, t + d, .055, 'bandpass', f, f * .6, 1.5, 3, .001); this.noise(o, t + d + .035, .03, 'bandpass', f * 1.7, f * 1.2, .9, 5, .0008); this.tone(o, t + d, .05, 'square', f * .22, f * .15, .16, .001); } },
   load() { if (!A) return; const t = now(), o = this.out(null, 0, .1, .7); for (let i = 0; i < 3; i++) this.noise(o, t + .1 + i * .24, .05, 'bandpass', 1500 + i * 150, 1100, .6, 4); this.noise(o, t + .95, .05, 'bandpass', 2300, 1700, 1, 4); },
   dry() { if (!A) return; const o = this.out(null, 0, .05, .7); this.noise(o, now(), .03, 'bandpass', 3200, 2500, .7, 6); },
   /** corps lourd qui retombe : v de 0 à 1 */

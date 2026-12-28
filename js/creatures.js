@@ -10,6 +10,10 @@ const vfur = `attribute vec4 ext;varying vec4 vExt;varying vec3 vRest;`;
 
 // robes dessinées dans le nuanceur : ocelles du léopard, raies du koudou
 const MOTIF = {
+  // chamois : robe brune, raie du dos et pattes noires, masque clair barré d'un trait sombre
+  chamois: `{float g0=dot(diffuseColor.rgb,vec3(.4,.4,.2));vec3 b=vec3(.30,.175,.090)*(.55+g0*3.2);float dos=smoothstep(.725,.775,vRest.y)*smoothstep(.34,.25,vRest.x);b=mix(b,vec3(.030,.020,.015),dos*.85);
+    b=mix(b,vec3(.026,.018,.014),smoothstep(.47,.36,vRest.y));b=mix(b,vec3(.05,.032,.022),smoothstep(.555,.515,vRest.y)*.8);b=mix(b,vec3(.06,.04,.028),smoothstep(-.36,-.39,vRest.x));
+    float te=smoothstep(.385,.42,vRest.x)*smoothstep(.83,.87,vRest.y);b=mix(b,vec3(.66,.55,.40),te);vec2 e=vRest.xy-vec2(.462,.962),dr=normalize(vec2(.115,-.075));float al=clamp(dot(e,dr),-.045,.13);b=mix(b,vec3(.035,.022,.016),te*smoothstep(.022,.013,length(e-dr*al)));b=mix(b,vec3(.60,.48,.34),smoothstep(.40,.44,vRest.x)*smoothstep(.86,.82,vRest.y)*smoothstep(.72,.78,vRest.y)*.8);diffuseColor.rgb=mix(b,diffuseColor.rgb,vExt.y);}`,
   leopard: `{vec3 q=vRest*vec3(20.,20.,17.);float lim=smoothstep(.31,.35,vRest.x)+smoothstep(.27,.22,vRest.y)+smoothstep(-.33,-.36,vRest.x);if(lim>.5)q*=1.75;vec3 iq=floor(q),fq=fract(q);float d1=9.,hh=0.;vec3 dv=vec3(0.);
     for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++)for(int k=-1;k<=1;k++){vec3 g=vec3(float(i),float(j),float(k));vec3 o=vec3(h31(iq+g+1.3),h31(iq+g+7.7),h31(iq+g+4.1))*.7+.15;vec3 e=g+o-fq;float dd=dot(e,e);if(dd<d1){d1=dd;dv=e;hh=h31(iq+g+9.);}}
     d1=sqrt(d1);float an=atan(dv.y,dv.x+dv.z*.6);float rg=smoothstep(.13,.05,abs(d1-.33))*smoothstep(-.75,-.35,sin(an*3.+hh*6.));float pl=smoothstep(.34,.26,d1);float sp=lim>.5?pl:rg;
@@ -76,6 +80,7 @@ const GK = Object.keys(GAIT.stand).filter((q) => q !== 'ph');
 export const SPEC = {
   stag: { data: 'stag', fs: 1, vit: [.30, .98, .24], vit2: [.18, 1.0, .20], run: 'gallop', T: 1.0, mass: 170, body: [-.55, 1.03, .45, .24], h: 1.25 },
   roe: { data: 'roe', fs: .6, vit: [.155, .575, .13], run: 'bound', T: .85, mass: 24, body: [-.28, .62, .25, .125], h: .68 },
+  chamois: { data: 'roe', motif: 'chamois', cornes: 1, fs: .8, vit: [.155, .575, .13], run: 'gallop', T: .85, mass: 38, body: [-.28, .62, .25, .13], h: .70 },
   boar: { data: 'boar', fs: 1.15, vit: [.27, .60, .21], run: 'gallop', T: .82, mass: 85, body: [-.48, .64, .5, .23], h: .85, stiff: .35 },
   fox: { data: 'fox', fs: .55, vit: [.10, .325, .085], run: 'gallop', T: .78, mass: 7, body: [-.21, .335, .22, .075], h: .38 },
   mouflon: { data: 'mouflon', fs: .9, vit: [.30, .87, .24], run: 'gallop', T: .95, mass: 40, body: [-.55, .92, .45, .235], h: 1.12 },
@@ -88,6 +93,8 @@ export const SPEC = {
   elephant: { data: 'elephant', fs: .7, vit: [.26, 1.02, .30], run: 'amble', T: 1.5, mass: 5000, body: [-.58, 1.08, .42, .34], h: 1.5, stiff: .6, cou: .06 },
   hound: { data: 'hound', fs: .42, vit: [.10, .325, .08], run: 'gallop', T: .8, mass: 28, body: [-.21, .335, .22, .075], h: .6 },
 };
+// cornes du chamois : droites, puis crochet vers l'arrière
+const CORNE = (() => { const pts = [[0, -.01], [.010, .05], [.016, .10], [.013, .145], [-.004, .172], [-.028, .172], [-.040, .150]].map(([x, y]) => new THREE.Vector3(x, y, 0)), g = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 22, .0095, 8), P = g.attributes.position, c = new THREE.CatmullRomCurve3(pts); for (let i = 0; i < P.count; i++) { const u = (i / 9 | 0) / 22, q = c.getPointAt(Math.min(1, u)), k = 1 - .82 * u; P.setXYZ(i, q.x + (P.getX(i) - q.x) * k, q.y + (P.getY(i) - q.y) * k, P.getZ(i) * k); } g.computeVertexNormals(); return { g, m: patch(new THREE.MeshStandardMaterial({ color: 0x15110e, roughness: .45 }), { key: 'corne' }) }; })();
 const cache = {};
 /** Ajoute des animaux chargés à part. */
 export const ajouter = (d) => Object.assign(DATA, d);
@@ -144,6 +151,7 @@ export class Creature {
     this.fur.visible = !!o.fur; this.root.add(this.fur);
     // Le maillage suit les os en coordonnées monde : sa propre matrice reste neutre.
     for (const m of [this.mesh, this.fur]) { m.matrixAutoUpdate = false; m.matrixWorldAutoUpdate = false; m.matrixWorld.identity(); }
+    if (this.spec.cornes) for (const z of [-1, 1]) { const h = new THREE.Mesh(CORNE.g, CORNE.m); h.position.set(.450 - J.head[0], 1.005 - J.head[1], .019 * z); h.rotation.set(z * .16, z > 0 ? 0 : 0, 0); this.bones.head.add(h); }
     this.phase = Math.random(); this.g = { ...GAIT.stand, ph: [...GAIT.stand.ph] }; this.speed = 0; this.alert = 0; this.graze = 0; this.look = 0; this.dead = 0; this.t = Math.random() * 100;
     this.elan = this.elan1 = 1; this.cad = .95 + Math.random() * .1; this.main = Math.random() < .5 ? 1 : -1; this.earT = 0; this.lean = 0; this.side = Math.random() < .5 ? 1 : -1; this.limp = 0;
   }
@@ -180,7 +188,7 @@ export class Creature {
     const c1 = rotp(J.loin[0] - J.pelvis[0], J.loin[1] - J.pelvis[1], aP), lx = px + c1[0], ly = py + c1[1];
     const c2 = rotp(J.chest[0] - J.loin[0], J.chest[1] - J.loin[1], aL), cx = lx + c2[0], cy = ly + c2[1];
     // encolure et tête : elles amortissent, avec un temps de retard sur le garrot
-    const sp_ = this.spec, stretch = k === 'stag' ? -.36 : k === 'roe' ? -.26 : sp_.cou ? sp_.cou : k === 'boar' ? .10 : k === 'kudu' ? -.50 : k === 'elephant' ? .06 : k === 'leopard' || k === 'babouin' ? -.10 : k === 'hound' ? -.25 : -.28;
+    const sp_ = this.spec, stretch = k === 'stag' ? -.36 : k === 'roe' || k === 'chamois' ? -.26 : sp_.cou ? sp_.cou : k === 'boar' ? .10 : k === 'kudu' ? -.50 : k === 'elephant' ? .06 : k === 'leopard' || k === 'babouin' ? -.10 : k === 'hound' ? -.25 : -.28;
     const nod = g.neck * (gal > .5 ? C(.27) : C(.1, 2)), gz = this.graze, al = this.alert * (k === 'boar' ? .18 : .12), gzA = k === 'boar' ? -.45 : k === 'fox' || k === 'hound' ? -.9 : -1.35;
     const n1 = lerp(stretch * gal * .7 + nod * .55 + al, gzA * .8, gz), n2 = lerp(stretch * gal * .4 + nod * .35 + al * .5, gzA * .55, gz);
     B.neck1.rotation.set(0, this.look * .35, n1 - aC * .55); B.neck2.rotation.set(0, this.look * .35, n2);

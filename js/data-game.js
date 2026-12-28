@@ -29,9 +29,31 @@ export const OPTIQUES = {
   battue: { nom: 'Battue', bio: 'Lunette 1-6 × 24, champ large et point lumineux. Pour enchaîner.', zoom: 2.5, st: 3, tube: 1 },
   approche: { nom: 'Approche', bio: 'Lunette 3-12 × 56. On choisit l’œil. Champ étroit.', zoom: 6, st: 5, tube: 1 },
 };
-export const ARME0 = { gaspard: { r: 'verrou', c: 'c93', o: 'battue' }, thibault: { r: 'lineaire', c: 'c300', o: 'battue' }, aymar: { r: 'semi', c: 'c7', o: 'point' } };
-export const ZONES = { domino: 'Fauché par un autre', tete: 'Foudroyé', cou: 'Balle de cou', coeur: 'Plein coffre', epaule: 'À l’épaule', colonne: 'Haut du dos', corps: 'Dans la panse', arriere: 'Au cuissot', patte: 'À la patte' };
+/** Optiques imposées par le mode. */
+export const OPT2 = { precision: { nom: 'Précision', zoom: 26, st: 5, tube: 1 }, plomb: { nom: 'Bande et guidon', zoom: 1.22, st: 1 } };
+// ---- le petit gibier. canons : forme de l'arme ; serre : gerbe plus ou moins large
+export const FUSILS = {
+  juxta: { nom: 'Juxtaposé', bio: 'Deux canons côte à côte, la crosse anglaise. Il pivote tout seul vers l’oiseau.', mag: 2, cycle: .13, reload: 1.25, sway: .9, mod: 'juxta', dbl: true, serre: 1.08, st: [3, 5] },
+  superpose: { nom: 'Superposé', bio: 'Deux canons l’un sur l’autre, une gerbe serrée. Précis, même de loin.', mag: 2, cycle: .15, reload: 1.2, sway: .8, mod: 'superpose', dbl: true, serre: .88, st: [3, 5] },
+  auto: { nom: 'Semi-auto', bio: 'Trois cartouches d’affilée, un recul tout doux. Pour les triplés.', mag: 3, cycle: .24, reload: 1.9, sway: 1.05, mod: 'auto', serre: 1, doux: .7, st: [4, 3] },
+  pompe: { nom: 'À pompe', bio: 'Trois cartouches, et le claquement du fût entre chaque coup. Une grosse gerbe.', mag: 3, cycle: .50, reload: 2.0, sway: 1.05, mod: 'pompe', serre: 1.15, st: [3, 2] },
+};
+// n : grains de plomb ; bonus : les petits calibres rapportent plus
+export const PLOMBS = {
+  p12: { nom: '12', bio: 'Calibre 12. La grosse gerbe, celle qui pardonne.', n: 1, bonus: 1, v: 1, p: 1, kick: 1.0, ret: 6.5, cyc: 1, peur: .4, perce: 0, poids: 1.05, son: 'p12', st: [5, 4] },
+  p16: { nom: '16', bio: 'Calibre 16. Celui du grand-père, équilibré et vif.', n: .87, bonus: 1.1, v: 1, p: .9, kick: .85, ret: 7, cyc: .98, peur: .35, perce: 0, poids: 1, son: 'p16', st: [4, 3] },
+  p20: { nom: '20', bio: 'Calibre 20. Léger et rapide. Les points valent un quart de plus.', n: .76, bonus: 1.25, v: 1, p: .8, kick: .68, ret: 8, cyc: .92, peur: .3, perce: 0, poids: .92, son: 'p20', st: [3, 2] },
+  p28: { nom: '28', bio: 'Calibre 28. Une petite gerbe pour tireur sûr de lui. Points x1,6.', n: .60, bonus: 1.6, v: 1, p: .65, kick: .5, ret: 9, cyc: .88, peur: .25, perce: 0, poids: .86, son: 'p28', st: [2, 2] },
+  p410: { nom: '.410', bio: 'Calibre .410. Une pincée de plombs. Points x2,2, si vous touchez.', n: .42, bonus: 2.2, v: 1, p: .5, kick: .35, ret: 10, cyc: .85, peur: .2, perce: 0, poids: .8, son: 'p410', st: [1, 1] },
+};
+export const ARME0 = { gaspard: { r: 'verrou', c: 'c93', o: 'battue', f: 'juxta', g: 'p16' }, thibault: { r: 'lineaire', c: 'c300', o: 'battue', f: 'superpose', g: 'p20' }, aymar: { r: 'semi', c: 'c7', o: 'point', f: 'auto', g: 'p12' } };
+export const ZONES = { plomb: 'En plein vol', roi: 'Coup du roi', desaile: 'Désailé', domino: 'Fauché par un autre', tete: 'Foudroyé', cou: 'Balle de cou', coeur: 'Plein coffre', epaule: 'À l’épaule', colonne: 'Haut du dos', corps: 'Dans la panse', arriere: 'Au cuissot', patte: 'À la patte' };
 export const SPECIES = {
+  chamois: { nom: 'Chamois', kind: 'chamois', scale: 1.12, v: 9, pts: 320, quota: 'chamois' },
+  bouc: { nom: 'Vieux bouc', kind: 'chamois', scale: 1.32, v: 8.6, pts: 520, quota: 'chamois' },
+  fantome: { nom: 'Le Fantôme des cimes', kind: 'mouflon', scale: 1.06, v: 8.6, pts: 1500, legende: 'fantome', gris: true, tint: [1.75, 1.75, 1.72] },
+  colvert: { nom: 'Colvert', kind: 'oiseau', scale: 1.92, v: 17, pts: 160 }, cane: { nom: 'Cane colvert', kind: 'oiseau', scale: 1.86, v: 17, pts: 150 }, sarcelle: { nom: 'Sarcelle', kind: 'oiseau', scale: 2.04, v: 19, pts: 230 },
+  perdrix: { nom: 'Perdrix grise', kind: 'oiseau', scale: 2.16, v: 16, pts: 180 }, faisan: { nom: 'Coq faisan', kind: 'oiseau', scale: 1.80, v: 14, pts: 200 }, poule: { nom: 'Poule faisane', kind: 'oiseau', scale: 1.80, v: 14, pts: 160 }, becasse: { nom: 'Bécasse', kind: 'oiseau', scale: 2.28, v: 11, pts: 450 }, palombe: { nom: 'Palombe', kind: 'oiseau', scale: 2.04, v: 17, pts: 170 },
   dixhuit: { nom: 'Le Dix-huit cors', kind: 'stag', scale: 1.30, v: 9.4, pts: 900, legende: 'dixhuit', tint: [.72, .66, .62], bruit: 'step' },
   blanc: { nom: 'Le Cerf blanc', kind: 'stag', scale: 1.14, v: 9.8, pts: 1200, legende: 'blanc', gris: true, tint: [1.75, 1.72, 1.68], bruit: 'step' },
   colosse: { nom: 'Le Monstre', kind: 'boar', scale: 2.3, v: 7.6, pts: 900, tint: [.55, .52, .54], bruit: 'step' },
@@ -95,6 +117,19 @@ export const HUNTS = [
     script: [{ t: 3, g: ['sanglier'], p: 'pres' }, { t: 13, g: ['sanglier', 'sanglier'], p: 'travers' }, { t: 26, g: ['solitaire', 'sanglier', 'sanglier', 'sanglier', 'sanglier', 'sanglier', 'sanglier'], p: 'travers', bande: 'Compagnie !' }, { t: 43, g: ['solitaire'], p: 'pres', chien: 1 }, { t: 52, g: ['sanglier', 'sanglier', 'sanglier'], p: 'large' }, { t: 63, g: ['laie', 'marcassin', 'marcassin', 'marcassin'], p: 'travers' }, { t: 72, g: ['solitaire', 'sanglier', 'sanglier', 'sanglier', 'sanglier', 'sanglier', 'sanglier', 'sanglier', 'sanglier', 'sanglier'], p: 'large', bande: 'Grosse compagnie !' }, { t: 88, g: ['solitaire', 'sanglier', 'sanglier'], p: 'loin' }, { t: 97, g: ['solitaire', 'solitaire'], p: 'pres' }, { t: 105, g: ['solitaire', 'sanglier', 'sanglier', 'sanglier', 'sanglier', 'sanglier', 'sanglier', 'sanglier', 'sanglier', 'sanglier', 'sanglier', 'sanglier', 'sanglier'], p: 'travers', bande: 'Très grosse compagnie !' }] },
   { id: 'plaine', but: 'À découvert, dans vos bottes ou à plus de cent mètres.', fin: 'Un peu plus de deux minutes de traque.', truc: 'Les tirs lointains rapportent bien plus.', rang: 4.2, route: 'On sort en plaine…', nom: 'La Plaine', sous: 'Dans vos bottes ou à plus de cent mètres', mood: 'plaine', duree: 130, speed: 1, quotas: { sanglier: 12 }, or: 19000, argent: 11000, bronze: 4500,
     script: [{ t: 3, g: ['sanglier', 'sanglier'], p: 'travers' }, { t: 14, g: ['solitaire'], p: 'loin', arret: 1 }, { t: 21, g: ['sanglier', 'sanglier'], p: 'pres' }, { t: 33, g: ['solitaire', 'sanglier', 'sanglier', 'sanglier', 'sanglier', 'sanglier', 'sanglier', 'sanglier'], p: 'large', bande: 'Ils foncent sur vous !' }, { t: 50, g: ['solitaire', 'sanglier', 'sanglier', 'sanglier'], p: 'loin' }, { t: 57, g: ['solitaire', 'sanglier'], p: 'pres', chien: 1 }, { t: 68, g: ['laie', 'marcassin', 'marcassin', 'marcassin', 'marcassin'], p: 'travers' }, { t: 74, g: ['solitaire', 'sanglier', 'sanglier', 'sanglier', 'sanglier', 'sanglier', 'sanglier', 'sanglier', 'sanglier', 'sanglier', 'sanglier'], p: 'travers', bande: 'Grosse compagnie !' }, { t: 90, g: ['solitaire', 'solitaire'], p: 'loin', arret: 1 }, { t: 95, g: ['sanglier', 'sanglier', 'sanglier'], p: 'pres' }, { t: 106, g: ['solitaire', 'sanglier', 'sanglier', 'sanglier', 'sanglier', 'sanglier', 'sanglier', 'sanglier', 'sanglier', 'sanglier', 'sanglier', 'sanglier', 'sanglier', 'sanglier'], p: 'large', bande: 'Très grosse compagnie !' }] },
+  // ---- montagne et petit gibier
+  { id: 'sniper', jeu: 1, fam: 'montagne', lieu: 'montagne', optique: 'precision', nom: 'Le Tir de légende', sous: 'De 190 à 450 mètres, une balle, un souffle', mood: 'montagne', go: 'Se coucher sur le sac', duree: 9e5, speed: 1, quotas: {}, or: 30000, argent: 17000, bronze: 7000, script: [],
+    but: 'Huit occasions, de plus en plus loin. Trouvez l’animal et placez la balle.', fin: 'S’il vous entend, il file, puis s’arrête une dernière fois.', truc: 'Tenez « Souffle » et laissez le vent pousser la balle : visez à côté.' },
+  { id: 'etang', jeu: 1, fam: 'plume', plomb: 1, nom: 'La Levée d’étang', sous: 'Les canards décollent tous à la fois', mood: 'etang', go: 'Se glisser dans l’affût', route: 'On longe les roseaux…', duree: 9e5, speed: 1, quotas: {}, or: 16000, argent: 9000, bronze: 3500, script: [],
+    but: 'Ils sont posés sur l’eau. Attendez l’envol, puis tirez.', fin: 'Dix levées, de plus en plus grosses.', truc: 'Au décollage, un canard monte : tirez au-dessus de lui.' },
+  { id: 'passee', jeu: 1, fam: 'plume', plomb: 1, nom: 'La Passée', sous: 'Au couchant, ils arrivent de partout', mood: 'passee', go: 'Attendre le soir', route: 'On longe les roseaux…', duree: 9e5, speed: 1, quotas: {}, or: 16000, argent: 9000, bronze: 3500, script: [],
+    but: 'Les canards rentrent à l’étang, au-dessus de votre tête.', fin: 'Dix vols avant la nuit.', truc: 'Tirez devant le bec : les plombs mettent du temps à arriver.' },
+  { id: 'perdreaux', jeu: 1, fam: 'plume', plomb: 1, nom: 'La Plaine aux perdreaux', sous: 'Des compagnies au ras des chaumes', mood: 'plaine', go: 'Rejoindre la ligne', route: 'On sort en plaine…', duree: 9e5, speed: 1, quotas: {}, or: 30000, argent: 16000, bronze: 6000, script: [],
+    but: 'Les traqueurs poussent perdreaux et faisans vers vous.', fin: 'Dix vols.', truc: 'Choisissez un oiseau dans la compagnie, ne tirez pas dans le tas.' },
+  { id: 'faisans', jeu: 1, fam: 'plume', plomb: 1, nom: 'Le Sous-bois', sous: 'Faisans en chandelle, bécasses en zigzag', mood: 'bois', go: 'Se poster à la lisière', duree: 9e5, speed: 1, quotas: {}, or: 20000, argent: 11000, bronze: 4500, script: [],
+    but: 'Les faisans montent au-dessus des arbres. Une bécasse passe parfois.', fin: 'Dix envols.', truc: 'La bécasse vaut très cher, mais elle change de cap sans prévenir.' },
+  { id: 'palombes', jeu: 1, fam: 'plume', plomb: 1, nom: 'L’Affût aux palombes', sous: 'Perché à la cime des arbres', mood: 'palombe', go: 'Grimper à l’affût', duree: 9e5, speed: 1, quotas: {}, or: 18000, argent: 10000, bronze: 4000, script: [],
+    but: 'Vous êtes en haut des arbres. Les vols passent à votre hauteur.', fin: 'Dix vols.', truc: 'Certaines se posent sur les cimes : laissez-les venir.' },
   // ---- les modes : la règle est dans modes.js
   { id: 'folie', jeu: 1, ruee: ['sanglier', 'solitaire'], nom: 'La Partie folle', sous: 'Un bonus à choisir après chaque vague', mood: 'soir', go: 'Que la fête commence', moods: ['soir', 'plaine', 'matin', 'neige', 'plainesoir'], duree: 9e5, speed: 1, quotas: {}, or: 90000, argent: 40000, bronze: 9000, script: [],
     but: 'Après chaque vague, prenez un bonus parmi trois. Ils s’additionnent.', fin: 'Cinq évadés et la partie s’arrête.', truc: 'Ricochet et boule de quilles vont très bien ensemble.' },
@@ -120,5 +155,5 @@ export const LEVELS = {
   normal: { nom: 'Normal', v: .74, tps: 1.08, plus: 9, coeur: 1.25, corps: 1.12, leth: .8, sway: .75, peur: .25, souffle: .7, suivi: .35, bal: 1.35, arret: 1.3, pts: 1.25, q: 1.5 },
   difficile: { nom: 'Difficile', v: 1, tps: 1, plus: 0, coeur: 1.1, corps: 1, leth: .5, sway: 1, peur: .35, souffle: 1, suivi: 0, bal: 1, arret: 1, pts: 1.6, q: 1 },
 };
-export const QN = { chevreuil: 'Chevreuil', sanglier: 'Sanglier', cerf: 'Cerf', biche: 'Biche', renard: 'Renard', mouflon: 'Mouflon', buffle: 'Buffle', elephant: 'Éléphant', leopard: 'Léopard', koudou: 'Koudou', oryx: 'Oryx', phaco: 'Phacochère', babouin: 'Babouin' };
-export const LEGENDES = { sologne: ['dixhuit', 'blanc', 'monstre', 'argente'], monteria: ['patriarche', 'dixhuit', 'monstre'], savane: ['dagga', 'tusker', 'panthere'] };
+export const QN = { chevreuil: 'Chevreuil', sanglier: 'Sanglier', cerf: 'Cerf', biche: 'Biche', renard: 'Renard', mouflon: 'Mouflon', buffle: 'Buffle', elephant: 'Éléphant', leopard: 'Léopard', koudou: 'Koudou', oryx: 'Oryx', phaco: 'Phacochère', babouin: 'Babouin', chamois: 'Chamois' };
+export const LEGENDES = { sologne: ['dixhuit', 'blanc', 'monstre', 'argente'], monteria: ['patriarche', 'dixhuit', 'monstre'], savane: ['dagga', 'tusker', 'panthere'], montagne: ['fantome'] };

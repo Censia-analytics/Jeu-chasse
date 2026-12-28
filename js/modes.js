@@ -7,6 +7,8 @@ import { EYE, height, openness } from './world.js';
 import { SPECIES, ZONES } from './data-game.js';
 import { audio } from './audio.js';
 import { Creature } from './creatures.js';
+import { Sniper } from './sniper.js';
+import { Petit } from './petit.js';
 
 const V3 = THREE.Vector3, rnd = (a, b) => a + Math.random() * (b - a), pick = (a) => a[Math.random() * a.length | 0], TAU = Math.PI * 2;
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -312,4 +314,4 @@ export class Ferme {
   sortie() { this.G.ui.marche?.(false); this.G.world.mirador.visible = true; }
 }
 
-export const MODES = { folie: Folie, domino: Domino, poursuite: Poursuite, chrono: Chrono, siege: Siege, monstre: Monstre, mais: Mais, ferme: Ferme };
+export const MODES = { folie: Folie, domino: Domino, poursuite: Poursuite, chrono: Chrono, siege: Siege, monstre: Monstre, mais: Mais, ferme: Ferme, sniper: Sniper, etang: Petit, passee: Petit, perdreaux: Petit, faisans: Petit, palombes: Petit };

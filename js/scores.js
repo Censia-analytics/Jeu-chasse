@@ -91,7 +91,7 @@ export function init(o = {}) {
 export function carte(e, mode, n = 3) {
   return dessiner(e, mode, (v) => {
     const d = el('div', 'sc'); if (!v) { d.append(el('p', 'sc-n', 'Lecture du tableau…')); return d; }
-    if (!v.lignes.length) { d.append(el('p', 'sc-n', 'Personne au tableau. La première place est à prendre.')); return d; }
+    if (!v.lignes.length) { return d; }
     const h = v.lignes.filter((x) => x.rang <= n), m = v.lignes.find((x) => x.moi && x.rang > n); d.append(liste(m ? [...h, m] : h)); return d;
   });
 }

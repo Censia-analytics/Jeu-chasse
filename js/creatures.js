@@ -10,6 +10,10 @@ const vfur = `attribute vec4 ext;varying vec4 vExt;varying vec3 vRest;`;
 
 // robes dessinées dans le nuanceur : ocelles du léopard, raies du koudou
 const MOTIF = {
+  // sanglier : soies grisonnantes, flanc brun, pattes et groin sombres. Il doit se lire, même à contre-jour.
+  sanglier: `{float l=dot(diffuseColor.rgb,vec3(.3,.6,.1));float br=vn(vec2(vRest.x*64.+vRest.y*30.,vRest.y*54.+vRest.z*150.)),tk=vn(vRest.xy*vec2(7.,9.)+vRest.z*4.);
+    vec3 gr=mix(vec3(.080,.052,.032),vec3(.235,.175,.120),br*br);gr*=mix(.80,1.25,tk);gr=mix(gr,gr*vec3(.78,.80,.86),smoothstep(.62,.92,vRest.y));
+    diffuseColor.rgb=mix(diffuseColor.rgb,gr,smoothstep(.20,.04,l)*.86*(1.-vExt.y)*smoothstep(.16,.42,vRest.y));}`,
   // chamois : robe brune, raie du dos et pattes noires, masque clair barré d'un trait sombre
   chamois: `{float g0=dot(diffuseColor.rgb,vec3(.4,.4,.2));vec3 b=vec3(.30,.175,.090)*(.55+g0*3.2);float dos=smoothstep(.725,.775,vRest.y)*smoothstep(.34,.25,vRest.x);b=mix(b,vec3(.030,.020,.015),dos*.85);
     b=mix(b,vec3(.026,.018,.014),smoothstep(.47,.36,vRest.y));b=mix(b,vec3(.05,.032,.022),smoothstep(.555,.515,vRest.y)*.8);b=mix(b,vec3(.06,.04,.028),smoothstep(-.36,-.39,vRest.x));
@@ -34,7 +38,7 @@ function skinMaterial(scale, motif = '') {
     rough: 'roughnessFactor=mix(.82,.12,vExt.y);',
     out: `{ float rim=pow(1.-saturate(dot(normal,normalize(vViewPosition))),3.)*pow(1.-vExt.y,4.);
       vec3 vdir=normalize(vWP-cameraPosition);float back=pow(max(dot(vdir,uSun),0.),2.);
-      outgoingLight+=diffuseColor.rgb*rim*(uFogCol*.8+uFogSun*back*2.2*treeShade(vWP)); }`,
+      outgoingLight+=diffuseColor.rgb*rim*(uFogCol*.8+uFogSun*back*2.2*treeShade(vWP))+uFogCol*rim*rim*.05; }`,
   });
 }
 function furMaterial(scale, motif = '') {
@@ -81,7 +85,7 @@ export const SPEC = {
   stag: { data: 'stag', fs: 1, vit: [.30, .98, .24], vit2: [.18, 1.0, .20], run: 'gallop', T: 1.0, mass: 170, body: [-.55, 1.03, .45, .24], h: 1.25 },
   roe: { data: 'roe', fs: .6, vit: [.155, .575, .13], run: 'bound', T: .85, mass: 24, body: [-.28, .62, .25, .125], h: .68 },
   chamois: { data: 'roe', motif: 'chamois', cornes: 1, fs: .8, vit: [.155, .575, .13], run: 'gallop', T: .85, mass: 38, body: [-.28, .62, .25, .13], h: .70 },
-  boar: { data: 'boar', fs: 1.15, vit: [.27, .60, .21], run: 'gallop', T: .82, mass: 85, body: [-.48, .64, .5, .23], h: .85, stiff: .35 },
+  boar: { data: 'boar', motif: 'sanglier', fs: 1.15, vit: [.27, .60, .21], run: 'gallop', T: .82, mass: 85, body: [-.48, .64, .5, .23], h: .85, stiff: .35 },
   fox: { data: 'fox', fs: .55, vit: [.10, .325, .085], run: 'gallop', T: .78, mass: 7, body: [-.21, .335, .22, .075], h: .38 },
   mouflon: { data: 'mouflon', fs: .9, vit: [.30, .87, .24], run: 'gallop', T: .95, mass: 40, body: [-.55, .92, .45, .235], h: 1.12 },
   kudu: { data: 'kudu', motif: 'kudu', fs: .8, vit: [.30, 1.09, .24], run: 'gallop', T: 1.08, mass: 240, body: [-.55, 1.14, .45, .23], h: 1.35 },

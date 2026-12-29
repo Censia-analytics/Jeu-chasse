@@ -56,6 +56,30 @@ export const DEFIS = [
   { id: 'belles5', t: '5 belles balles de suite', n: 5, xp: 2500, f: (g) => g.bellesMax || 0 },
   { id: 'sang100', t: 'Faire bouler 100 sangliers', n: 100, cum: 1, xp: 6000, f: (g) => nb(g, noir) },
   { id: 'leg5', t: '5 animaux de légende', n: 5, cum: 1, xp: 6000, f: (g) => nb(g, (l) => l.legende) },
+  // petit gibier
+  { id: 'pdoub', fam: 'plume', t: 'Un doublé en plein vol', n: 1, xp: 600, f: serie(2) },
+  { id: 'p8', fam: 'plume', t: 'Faire tomber 8 oiseaux', n: 8, cum: 1, xp: 800, f: (g) => K(g).length },
+  { id: 'pc3', fam: 'plume', t: '3 oiseaux plein centre dans une chasse', n: 3, xp: 1000, f: (g) => nb(g, (l) => l.belle) },
+  { id: 'pvolte', fam: 'plume', t: 'Une volte-face', n: 1, xp: 1200, f: (g) => (g.M?.tours ? 1 : 0) },
+  { id: 'pmed', fam: 'plume', t: 'Une médaille au fusil', n: 1, xp: 1200, f: med(1) },
+  { id: 'pbec', fam: 'plume', t: 'Une bécasse', n: 1, xp: 1500, f: (g) => nb(g, (l) => l.key === 'becasse') },
+  { id: 'pdeux', fam: 'plume', t: 'Deux oiseaux d’un seul coup', n: 1, xp: 1500, f: (g) => nb(g, (l) => l.multi > 1) },
+  { id: 'proi', fam: 'plume', t: 'Un coup du roi, à la verticale', n: 1, xp: 1800, f: (g) => nb(g, (l) => l.zone === 'roi') },
+  { id: 'pvol', fam: 'plume', t: 'Un vol entier', n: 1, xp: 2000, f: (g) => (g.M?.pleins ? 1 : 0) },
+  { id: 'p40', fam: 'plume', t: 'Faire tomber 40 oiseaux', n: 40, cum: 1, xp: 2500, f: (g) => K(g).length },
+  { id: 'psix', fam: 'plume', t: '6 oiseaux d’affilée', n: 1, xp: 2500, f: serie(6) },
+  { id: 'pfin', fam: 'plume', t: '8 oiseaux au calibre 28 ou .410', n: 8, xp: 3000, f: (g) => (/p28|p410/.test(g.arme.g) ? K(g).length : 0) },
+  { id: 'por', fam: 'plume', t: 'Une médaille d’or au fusil', n: 1, xp: 3000, f: med(3) },
+  // montagne
+  { id: 'a3', fam: 'montagne', t: '3 animaux sur le versant', n: 3, cum: 1, xp: 800, f: (g) => K(g).length },
+  { id: 'a200', fam: 'montagne', t: 'Un animal à plus de 200 m', n: 1, xp: 1000, f: (g) => nb(g, (l) => l.d > 200) },
+  { id: 'adoub', fam: 'montagne', t: 'Un doublé à la hausse', n: 1, xp: 1500, f: serie(2) },
+  { id: 'amed', fam: 'montagne', t: 'Une médaille en montagne', n: 1, xp: 1500, f: med(1) },
+  { id: 'acoeur', fam: 'montagne', t: '3 balles plein coffre en montagne', n: 3, xp: 1800, f: (g) => nb(g, (l) => l.zone === 'coeur') },
+  { id: 'a300', fam: 'montagne', t: 'Un animal à plus de 300 m', n: 1, xp: 2200, f: (g) => nb(g, (l) => l.d > 300) },
+  { id: 'a25', fam: 'montagne', t: '25 animaux sur le versant', n: 25, cum: 1, xp: 2500, f: (g) => K(g).length },
+  { id: 'aor', fam: 'montagne', t: 'Le bélier d’or de la Dégringolade', n: 1, xp: 3000, f: (g) => nb(g, (l) => l.key === 'fantome') },
+  { id: 'a400', fam: 'montagne', t: 'Un animal à plus de 400 m', n: 1, xp: 4000, f: (g) => nb(g, (l) => l.d > 400) },
 ];
 
 export class Progres {
@@ -70,12 +94,13 @@ export class Progres {
   part(xp = this.s.xp) { const i = this.grade(xp), a = GRADES[i], b = GRADES[i + 1]; return b ? (xp - a.xp) / (b.xp - a.xp) : 1; }
   gradeDe(type, id) { return GRADES.findIndex((g) => g[type] === id); }
   ouvert(type, id) { return this.gradeDe(type, id) <= this.grade(); }
-  get actifs() { return DEFIS.filter((d) => !d.cache && !this.s.faits.includes(d.id)).slice(0, 3); }
+  /** trois défis à la fois, propres à chaque type de chasse */
+  actifs(fam = 'noir') { return DEFIS.filter((d) => !d.cache && (d.fam || 'noir') === fam && !this.s.faits.includes(d.id)).slice(0, 3); }
   avance(d, g) { return Math.min(d.n, (d.cum ? this.s.cum[d.id] || 0 : 0) + (g ? d.f(g) : 0)); }
   lot(i) { const g = GRADES[i]; if (!g) return ''; return g.battue ? `Nouvelle battue : ${HUNTS.find((h) => h.id === g.battue).nom}` : g.fin ? `Nouvelle finition : ${FINIS[g.fin].nom}` : ''; }
   /** clôt une battue : range les prises au carnet, valide les défis, compte l'expérience */
   clore(g, score) {
-    const avant = this.s.xp, defis = this.actifs.map((d) => { const v = this.avance(d, g); return { t: d.t, n: d.n, v, de: this.avance(d), xp: d.xp, id: d.id, cum: d.cum, ok: v >= d.n }; }); let bonus = 0;
+    const avant = this.s.xp, defis = this.actifs(g.hunt.fam).map((d) => { const v = this.avance(d, g); return { t: d.t, n: d.n, v, de: this.avance(d), xp: d.xp, id: d.id, cum: d.cum, ok: v >= d.n }; }); let bonus = 0;
     for (const d of defis) { if (d.ok) { this.s.faits.push(d.id); bonus += d.xp; delete this.s.cum[d.id]; } else if (d.cum) this.s.cum[d.id] = d.v; }
     const neufs = []; for (const l of K(g)) { const c = this.s.carnet[l.key]; if (!c) neufs.push(l.key); this.s.carnet[l.key] = { n: (c?.n || 0) + 1, d: Math.max(c?.d || 0, l.d), pts: Math.max(c?.pts || 0, l.pts) }; }
     score = Math.min(score, 15000); this.s.xp += score + bonus; this.save(); // plafonné : les longues parties ne donnent pas tous les grades d'un coup

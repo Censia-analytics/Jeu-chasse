@@ -61,6 +61,9 @@ export const audio = {
   /** la pompe : le fût recule, puis revient */
   pompe() { if (!A) return; const t = now(), o = this.out(null, 0, .14, .95); for (const [d, f] of [[0, 1500], [.13, 2100]]) { this.noise(o, t + d, .055, 'bandpass', f, f * .6, 1.5, 3, .001); this.noise(o, t + d + .035, .03, 'bandpass', f * 1.7, f * 1.2, .9, 5, .0008); this.tone(o, t + d, .05, 'square', f * .22, f * .15, .16, .001); } },
   load() { if (!A) return; const t = now(), o = this.out(null, 0, .1, .7); for (let i = 0; i < 3; i++) this.noise(o, t + .1 + i * .24, .05, 'bandpass', 1500 + i * 150, 1100, .6, 4); this.noise(o, t + .95, .05, 'bandpass', 2300, 1700, 1, 4); },
+  /** charger un fusil : ouverture, étuis, cartouches, fermeture ; ou les cartouches une à une dans le magasin */
+  charge(dbl, n, dur) { if (!A) return; const t = now(), o = this.out(null, 0, .1, .85), c = (d, f, v) => { this.noise(o, t + d, .045, 'bandpass', f, f * .62, v, 4, .001); this.tone(o, t + d, .04, 'triangle', f * .16, f * .10, v * .35, .001); };
+    if (dbl) { c(dur * .06, 2100, .9); c(dur * .18, 3300, .5); c(dur * .50, 1500, .8); c(dur * .57, 1650, .8); c(dur * .87, 1250, 1.5); c(dur * .885, 2700, 1.1); } else { for (let i = 0; i < n; i++) { const d = dur * (.10 + .80 * (i + .58) / n); c(d, 1500 + i * 120, .9); c(d + .05, 2600, .6); } c(dur * .95, 2300, 1); } },
   dry() { if (!A) return; const o = this.out(null, 0, .05, .7); this.noise(o, now(), .03, 'bandpass', 3200, 2500, .7, 6); },
   /** corps lourd qui retombe : v de 0 à 1 */
   thud(az, d, v = 1, big = false) { if (!A) return; const t = now(), o = this.out(az, d * .6, .5, 1.5 * v), k = big ? .8 : 1.15; this.tone(o, t, .26, 'sine', 105 * k, 34 * k, 1.5, .003); this.noise(o, t, .13, 'lowpass', 1100 * k, 140, 1.1, .7); this.noise(o, t + .03, .42, 'bandpass', 3200, 1300, .32, .7, .03); },

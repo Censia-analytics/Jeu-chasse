@@ -5,7 +5,7 @@ import { height, inPond, POND } from './world.js';
 import { SPECIES } from './data-game.js';
 import { audio } from './audio.js';
 
-const V3 = THREE.Vector3, rnd = (a, b) => a + Math.random() * (b - a), C = (h) => new THREE.Color(h), TAU = Math.PI * 2;
+const V3 = THREE.Vector3, rnd = (a, b) => a + Math.random() * (b - a), sg = () => (Math.random() < .5 ? -1 : 1), C = (h) => new THREE.Color(h), TAU = Math.PI * 2;
 // B, R : corps (longueur, rayon) ; N, nr, ny : cou ; T : tête ; bec [longueur, largeur, pente] ; q : queue [longueur, largeur, effilée] ; a : aile [demi-envergure, corde, flèche, pointe]
 // robe(z, h) : z de -1 (croupion) à 0 (poitrine), 1 (base du cou), 2 (tête) ; h : dessus 1, dessous -1. aile(s, v) : s le long de l'aile, v du bord d'attaque au bord de fuite. f : battements par seconde
 const mel = (a, b, t) => a.clone().lerp(b, clamp(t));
@@ -49,7 +49,7 @@ const materiau = (L, seul) => patch(new THREE.MeshStandardMaterial({ vertexColor
 
 /** Tous les oiseaux d'une scène : un maillage instancié par espèce. */
 export class Nuee {
-  constructor(scene, cap = 44) { this.s = scene; this.cap = cap; this.m = {}; }
+  constructor(scene, cap = 60) { this.s = scene; this.cap = cap; this.m = {}; }
   de(k) {
     if (this.m[k]) return this.m[k]; const g0 = geoDe(k), g = new THREE.BufferGeometry(); for (const n of ['position', 'normal', 'color', 'aw']) g.setAttribute(n, g0.attributes[n]); g.setIndex(g0.index); const iv = new THREE.InstancedBufferAttribute(new Float32Array(this.cap * 4), 4); g.setAttribute('iv', iv);
     const im = new THREE.InstancedMesh(g, materiau(g0.userData.L), this.cap); im.frustumCulled = false; im.castShadow = false; const Z = new THREE.Matrix4().makeScale(0, 0, 0); for (let i = 0; i < this.cap; i++) im.setMatrixAt(i, Z); this.s.add(im); return this.m[k] = { im, iv, libre: Array.from({ length: this.cap }, (_, i) => this.cap - 1 - i) };
@@ -91,17 +91,17 @@ export class Oiseau {
      const [az, dd] = this.G.rel(r.position); this.az2 = az; this.d = Math.hypot(dd, r.position.y - this.G.poste.y); this.pos.copy(r.position); this.N.pose(this.key, this.slot, r.matrix, a, b, this.fold); }
   plumes(n, dir, k = 1) { const c = C(this.o.plume), P = this.c.root.position; for (let i = 0; i < n; i++) { const b = rnd(.7, 1.3); this.G.fx.add({ x: P.x + rnd(-.2, .2), y: P.y + rnd(-.2, .2), z: P.z + rnd(-.2, .2), vx: dir.x * rnd(1, 9) * k + rnd(-1.6, 1.6) + this.vel.x * .3, vy: dir.y * rnd(0, 5) * k + rnd(-.8, 1.8), vz: dir.z * rnd(1, 9) * k + rnd(-1.6, 1.6) + this.vel.z * .3, g: .75, drag: 2.6, life: rnd(1.3, 3.2), s0: .10, s1: .10, k: 1, r: c.r * b, gr: c.g * b, b: c.b * b, vr: rnd(-6, 6) }); } for (let i = 0; i < 4; i++) this.G.fx.add({ x: P.x, y: P.y, z: P.z, vx: dir.x * rnd(1, 4), vy: rnd(-.2, .6), vz: dir.z * rnd(1, 4), drag: 2.4, life: rnd(.4, .9), s0: .25, s1: 1.1, r: c.r, gr: c.g, b: c.b, a: .34 }); }
   /** mort : 'raide' il tombe comme une pierre, 'chandelle' il monte puis tombe, 'desaile' il descend en vrille */
-  tue(sty, dir) { this.state = 'dead'; this.sty = sty; this.dir = dir; this.tm = 0; this.sp = new V3(rnd(-9, 9), rnd(-4, 4), rnd(-10, 10)); if (sty === 'chandelle') this.vel.multiplyScalar(.25); else this.vel.addScaledVector(dir, 2.5); this.nb = 0; this.plumes(sty === 'desaile' ? 12 : 26, dir); }
+  tue(sty, dir) { this.state = 'dead'; this.sty = sty; this.dir = dir; this.tm = 0; this.sp = new V3(sg() * rnd(5, 11), rnd(-4, 4), sg() * rnd(7, 13)); if (sty === 'chandelle') this.vel.multiplyScalar(.25); else { this.vel.multiplyScalar(.72); this.vel.addScaledVector(dir, 5.5); this.vel.y += 1.6; } this.nb = 0; this.plumes(sty === 'desaile' ? 16 : 42, dir); }
   tombe(dt) {
     if (this.pose) return; const r = this.c.root, V = this.vel, G = this.G; this.tm += dt; let a = .5, b = .3, f = .35;
     if (!this.sol) {
       if (this.sty === 'chandelle' && this.tm < 1.0) { V.y = lerp(V.y, 9, dt * 5); r.rotation.z = lerp(r.rotation.z, 1.5, dt * 6); r.rotation.x *= .9; this.ph += dt * 60; a = .8 * Math.sin(this.ph); f = 0; if (this.tm + dt >= 1.0) { this.plumes(8, this.dir, .3); this.sty = 'raide'; } }
       else if (this.sty === 'desaile') { V.y = Math.max(-7.5, V.y - 7 * dt); V.x *= Math.exp(-.5 * dt); V.z *= Math.exp(-.5 * dt); r.rotation.y += dt * 7; r.rotation.x = .9; r.rotation.z = -.5; this.ph += dt * 40; a = .7 + .3 * Math.sin(this.ph); b = -.5; f = .1; }
-      else { V.y -= 12 * dt; V.x *= Math.exp(-.35 * dt); V.z *= Math.exp(-.35 * dt); r.rotation.x += this.sp.x * dt; r.rotation.y += this.sp.y * dt; r.rotation.z += this.sp.z * dt; a = .9 + .25 * Math.sin(this.tm * 23); b = .5 + .3 * Math.sin(this.tm * 31); f = .30; if (Math.random() < dt * 9) this.plumes(1, new V3(), 0); }
+      else { V.y -= 12 * dt; V.x *= Math.exp(-.35 * dt); V.z *= Math.exp(-.35 * dt); r.rotation.x += this.sp.x * dt; r.rotation.y += this.sp.y * dt; r.rotation.z += this.sp.z * dt; a = .9 + .25 * Math.sin(this.tm * 23); b = .5 + .3 * Math.sin(this.tm * 31); f = .30; if (Math.random() < dt * 14) this.plumes(1, new V3(), 0); }
     }
     r.position.addScaledVector(V, dt); const P = r.position, eau = inPond(P.x, P.z, .98), y0 = (eau ? POND.y : height(P.x, P.z)) + .10;
     if (P.y < y0 && V.y < 0) { // il touche : rebond, gerbe d'eau ou de feuilles, dernières plumes
-      const f0 = clamp(-V.y / 13), [az, d] = G.rel(P); P.y = y0; if (!this.nb) { G.shake = Math.max(G.shake, .25 * f0); navigator.vibrate?.(14); this.plumes(9, new V3(0, .5, 0), .5); } if (eau) { audio.splash(az, d); G.ripple(P.x, P.z); G.fx.burst(P, 'water', 16); V.set(V.x * .12, 0, V.z * .12); this.sol = 1; this.nage = 1; } else { audio.thud(az, d, .25 + .5 * f0); G.fx.burst(P, 'dirt', 6); G.fx.burst(P, 'leaf', 8); V.y = this.nb < 2 ? -V.y * .34 : 0; V.x *= .55; V.z *= .55; if (++this.nb > 2 || V.y < .8) this.sol = 1; }
+      const f0 = clamp(-V.y / 13), [az, d] = G.rel(P); P.y = y0; if (!this.nb) { G.shake = Math.max(G.shake, .25 * f0); navigator.vibrate?.(14); this.plumes(14, new V3(0, .8, 0), .6); } if (eau) { audio.splash(az, d); G.ripple(P.x, P.z); G.fx.burst(P, 'water', 16); V.set(V.x * .12, 0, V.z * .12); this.sol = 1; this.nage = 1; } else { audio.thud(az, d, .25 + .5 * f0); G.fx.burst(P, 'dirt', 6); G.fx.burst(P, 'leaf', 8); V.y = this.nb < 2 ? -V.y * .42 : 0; V.x *= .62; V.z *= .62; if (++this.nb > 2 || V.y < .8) this.sol = 1; }
     }
     if (this.sol) { V.multiplyScalar(Math.exp(-4 * dt)); V.y = 0; P.y = lerp(P.y, y0 - .02 + (this.nage ? Math.sin(G.time * 1.5 + this.pl) * .02 : 0), dt * 10); r.rotation.z = lerp(r.rotation.z, 0, dt * 9); r.rotation.x = lerp(r.rotation.x, Math.round(r.rotation.x / Math.PI) * Math.PI + .5, dt * 9); a = .15; b = .1; f = .45; this.repos = (this.repos || 0) + dt; if (this.repos > 1.4 && !this.nage) this.pose = true; }
     this.fold = lerp(this.fold, f, 1 - Math.exp(-dt * 10)); this.fin(a, b);

@@ -63,6 +63,7 @@ export const DEFIS = [
   { id: 'pvolte', fam: 'plume', t: 'Une volte-face', n: 1, xp: 1200, f: (g) => (g.M?.tours ? 1 : 0) },
   { id: 'pmed', fam: 'plume', t: 'Une médaille au fusil', n: 1, xp: 1200, f: med(1) },
   { id: 'pbec', fam: 'plume', t: 'Une bécasse', n: 1, xp: 1500, f: (g) => nb(g, (l) => l.key === 'becasse') },
+  { id: 'phaut', fam: 'plume', t: 'Un oiseau à plus de 40 m', n: 1, xp: 1500, f: (g) => nb(g, (l) => l.d > 40) },
   { id: 'pdeux', fam: 'plume', t: 'Deux oiseaux d’un seul coup', n: 1, xp: 1500, f: (g) => nb(g, (l) => l.multi > 1) },
   { id: 'proi', fam: 'plume', t: 'Un coup du roi, à la verticale', n: 1, xp: 1800, f: (g) => nb(g, (l) => l.zone === 'roi') },
   { id: 'pvol', fam: 'plume', t: 'Un vol entier', n: 1, xp: 2000, f: (g) => (g.M?.pleins ? 1 : 0) },

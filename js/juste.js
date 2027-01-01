@@ -135,7 +135,7 @@ const OCC = [
   { d: 122, k: 'dixhuit', c: 42, dit: 'Le Dix-huit cors' },
 ];
 const NIV = { facile: { sway: .42, peur: 1 }, normal: { sway: .7, peur: 1.15 }, difficile: { sway: 1, peur: 1.35 } };
-const REAC = {
+export const REAC = {
   // chaque fonction reçoit l'animal, le temps depuis l'impact, et renvoie un style de chute quand il tombe
   foudre: () => 'foudre',
   plongeon(a, t, M) { M.corps(a, { av: 1, ar: .15, tete: .6 }, 9); a.vc = t < .5 ? 2.2 : 0; return t > 1.15 && 'pose'; },
@@ -192,7 +192,7 @@ export class Juste {
   }
   vit(a, dt) {
     const G = this.G, c = a.c, r = c.root, x = c.rx; this.dt = dt; if (a.state === 'gone') return; if (a.state === 'dead') return a.fall(dt); if (dt > 0) a.te -= dt;
-    if (a.r) { a.rt += dt; if (!a.fige) { const st = REAC[a.r](a, a.rt, this); if (st) return this.tombe(a, st); } c.graze = lerp(c.graze, 0, 1 - Math.exp(-dt * 9)); c.alert = lerp(c.alert, a.rt > 1 ? .3 : 1, dt * 5); if (!a.mortel && a.rt > 34) return this.perdu(a); }
+    if (a.r) { a.rt += dt; if (!a.fige) { const st = (this.reac?.[a.r] || REAC[a.r])(a, a.rt, this); if (st) return this.tombe(a, st); } c.graze = lerp(c.graze, 0, 1 - Math.exp(-dt * 9)); c.alert = lerp(c.alert, a.rt > 1 ? .3 : 1, dt * 5); if (!a.mortel && a.rt > (this.patience || 34)) return this.perdu(a); }
     else {
       this.corps(a, {}, 5); x.cabre = x.saut = 0;
       if (a.e === 'broute') { const haut = Math.sin(a.te * .9 + a.sens) > .55; c.graze = lerp(c.graze, this.o.k === 'cerf' || this.o.k === 'dixhuit' ? (haut ? 1 : 0) : haut ? 0 : 1, dt * 2.2); c.alert = lerp(c.alert, c.graze < .4 ? .8 : 0, dt * 3); c.look = lerp(c.look, c.graze < .4 ? .6 * Math.sin(a.te * .7) : 0, dt * 2); a.vc = 0; if (a.te < 0) { a.e = 'pas'; a.te = rnd(1.6, 3); a.cap += pick([-1, 1]) * rnd(.25, .7); if (!this.libre(a.pos.x + Math.cos(a.cap) * 6, a.pos.z - Math.sin(a.cap) * 6)) a.cap += Math.PI * .7; } } // il avance de quelques pas et change d'angle : patienter peut offrir un meilleur tir
@@ -201,25 +201,26 @@ export class Juste {
       else if (a.e === 'guet') { a.vc = 0; c.graze = lerp(c.graze, 0, dt * 6); c.alert = lerp(c.alert, 1, dt * 5); c.look = .5 * Math.sin(a.te * 1.3); if (a.te < 0) { a.e = 'broute'; a.te = rnd(7, 11); } }
       else if (a.e === 'part') { a.vc = 11; c.graze = 0; if (!a.cp) { a.cp = 1; a.cap = Math.atan2(-a.pos.z, a.pos.x) + rnd(-.3, .3); a.te = 7; } if (a.te < 0) return this.perdu(a); }
     }
-    a.v = lerp(a.v, a.vc, 1 - Math.exp(-dt * (a.vc < a.v ? 3.2 : 4.5))); if (a.vc === 0 && a.v < .12) a.v = 0; const d = wrap(a.cap - a.cv); a.cv += clamp(d, -dt * (1 + a.v * .55), dt * (1 + a.v * .55)); const X = Math.cos(a.cv), Z = -Math.sin(a.cv), px = a.pos.x, pz = a.pos.z; a.pos.x += X * a.v * dt; a.pos.z += Z * a.v * dt; a.pos.y = height(a.pos.x, a.pos.z); a.vel.set(X * a.v, 0, Z * a.v); a.head = a.cv;
+    this.guide?.(a, dt); a.v = lerp(a.v, a.vc, 1 - Math.exp(-dt * (a.vc < a.v ? 3.2 : 4.5))); if (a.vc === 0 && a.v < .12) a.v = 0; const d = wrap(a.cap - a.cv); a.cv += clamp(d, -dt * (1 + a.v * .55), dt * (1 + a.v * .55)); const X = Math.cos(a.cv), Z = -Math.sin(a.cv), px = a.pos.x, pz = a.pos.z; a.pos.x += X * a.v * dt; a.pos.z += Z * a.v * dt; a.pos.y = height(a.pos.x, a.pos.z); a.vel.set(X * a.v, 0, Z * a.v); a.head = a.cv;
     for (const q of G.world.trunks) { const ex = a.pos.x - q[0], ez = a.pos.z - q[1], e = Math.hypot(ex, ez), m = 1.1 + q[2]; if (e < m && e > .01) { a.pos.x += ex / e * (m - e); a.pos.z += ez / e * (m - e); } }
     r.position.copy(a.pos); r.rotation.y = a.cv; c.lean = clamp(-d * .5, -.2, .2); a.incline(Math.max(dt, .001), 0); if (dt < .002) a.incline(9, 0); c.update(dt, a.v); const [az, dd] = G.rel(a.pos); a.az2 = az; a.d = dd;
     if (a.v > 1 && (a.stepT = (a.stepT || 0) - dt) < 0) { a.stepT = .24; audio.step(az, dd, a.H > .8, false); G.fx.add({ x: a.pos.x, y: a.pos.y + .1, z: a.pos.z, vx: rnd(-1, 1), vy: rnd(.5, 1.8), vz: rnd(-1, 1), g: 4, drag: 1, life: .8, s0: .08, s1: .08, k: 1, r: .40, gr: .28, b: .14, vr: 6 }); }
-    if (a.pos.z < -140 || Math.abs(a.pos.x) > 135) return a.mortel ? this.tombe(a, 'culbute') : this.perdu(a);
+    if (this.hors ? this.hors(a) : a.pos.z < -140 || Math.abs(a.pos.x) > 135) return a.mortel ? this.tombe(a, 'culbute') : this.perdu(a);
   }
   /** essai d'impact : le segment de balle p→q contre le vrai maillage */
   touchee(a, p, q) {
-    if (a.state !== 'run') return null; const G = this.G, e = A_.copy(q).sub(p), L = e.length(), d = e.clone().divideScalar(L || 1), K = this.prevu; if (K && G.kc) { const t = K.P.clone().sub(p).dot(d); return t <= L && t > -1 ? { t: clamp(t / L), zone: 'coeur', d: 0, x: K.r.x, y: K.r.y } : null; }
-    const c = a.pos.clone().setY(a.pos.y + .6 * a.H), t = clamp(c.clone().sub(p).dot(d), 0, L); if (c.distanceTo(p.clone().addScaledVector(d, t)) > 2.1 * Math.max(.8, a.H)) return null; const R = autopsie(a, p, d, G.cal.p); if (!R || R.t > L) return null; a.au = R; return { t: R.t / L, zone: 'coeur', d: 0, x: R.r.x, y: R.r.y };
+    if (a.state !== 'run') return null; const G = this.G, e = A_.copy(q).sub(p), L = e.length(), d = e.clone().divideScalar(L || 1), K = this.prevu; if (K && G.kc) { // au dernier mètre, on refait le calcul sur l'animal tel qu'il est posé à l'instant du choc
+      if (a !== K.a) return null; const t = K.P.clone().sub(p).dot(d); if (t > L + .5) return null; let R = autopsie(a, p, d, G.cal.p); if (!R && t < -.3) { const c = a.c.bones.chest.getWorldPosition(new V3()), o = c.clone().addScaledVector(d, -3); R = autopsie(a, o, d, G.cal.p); if (R) R.t = 0; } if (!R || R.t > L) return null; this.prevu = { ...R, a }; G.kc.pr.point.copy(R.P); return { t: clamp(R.t / L), zone: 'coeur', d: 0, x: R.r.x, y: R.r.y }; }
+    const c = a.c.root.position.clone().add(new V3(0, .6 * a.H, 0)), t = clamp(c.clone().sub(p).dot(d), 0, L); if (c.distanceTo(p.clone().addScaledVector(d, t)) > 2.1 * Math.max(.8, a.H)) return null; const R = autopsie(a, p, d, G.cal.p); if (!R || R.t > L) return null; a.au = R; return { t: R.t / L, zone: 'coeur', d: 0, x: R.r.x, y: R.r.y };
   }
-  ralenti(pr) { this.prevu = { ...pr.a.au, P: pr.point.clone() }; this.G.ui.combo(''); return true; }
+  ralenti(pr) { this.prevu = { ...pr.a.au, a: pr.a, P: pr.point.clone() }; this.G.ui.combo(''); return true; }
   /** vitesse du temps pendant le ralenti : la balle file, puis freine à l'approche de la peau */
   kts(k) {
     const G = this.G; if (k.ph === 0) { const r = k.shot.p.distanceTo(this.prevu.P), D = k.pr.dist, v = lerp(1.7, D / 1.15, smooth(1.1, 15, r)) * (1 - .55 * smooth(.9, 1, r / D)); return v / G.VB; }
     if (k.ph === 1) return lerp(.05, .10, clamp(k.t)); const t = k.t; return lerp(.30, 1, smooth(.1, 1.1, t));
   }
   touche(a, zone, P, s) {
-    const G = this.G, R = this.prevu || a.au; if (!R) return true; const dir = s.v.clone().normalize(), Z = ZJ[R.zone], d = s.d + s.p.distanceTo(P), un = !a.hit; this.P = P.clone(); a.hit++; a.tirs++; a.hitDir = dir; a.power = G.cal.p; a.qual = Z.q > 1 ? 2 : Z.q > 0 ? 1 : 0; a.dist = d; a.peur = 0;
+    const G = this.G, R = this.prevu || a.au; if (!R) return true; const dir = s.v.clone().normalize(), Z = ZJ[R.zone], d = s.d + s.p.distanceTo(P), un = !a.hit; this.P = R.P.clone(); a.hit++; a.tirs++; a.hitDir = dir; a.power = G.cal.p; a.qual = Z.q > 1 ? 2 : Z.q > 0 ? 1 : 0; a.dist = d; a.peur = 0;
     const bete = a.der; a.der = R.zone; if (un || Z.q > (a.q ?? -2)) { a.q = Z.q; a.zone = R.zone; a.dot = { key: a.key, x: R.r.x, y: R.r.y }; } if (un) a.un = Z.q; if (Z.q > -1) a.maux = (a.maux || 0) + 1;
     this.noms.add(R.zone); a.cote = R.cote; a.av = R.r.x > 0; a.r = Z.r; a.rt = 0; a.rt0 = Math.random(); a.fige = true; a.duree = rnd(3.1, 4.3); a.leve = rnd(3.6, 5); a.dit2 = 0; a.mortel = Z.q > 0 || !!a.mortel; if (!un && Z.q < 1 && a.maux > 1) { a.r = 'chancelle'; a.mortel = true; a.acheve = 1; } // deux balles dans le corps : il n'ira pas plus loin
     a.c.boiteQ = (a.av ? 'F' : 'H') + (R.cote === 'G' ? 'L' : 'R'); const az = G.rel(P)[0]; audio.smack(az, 14, { coeur: 'coeur', poumons: 'coeur', panse: 'corps', intestins: 'corps', cerveau: 'tete' }[R.zone] || (OS[R.zone] ? 'epaule' : 'corps'), a.qual, G.cal.p); navigator.vibrate?.([20, 40, 60]); G.shake = Math.max(G.shake, .5); this.effet(a, R, dir); this.carte(a, R, Z, d); if (!G.kc) a.fige = false; else this.radio(a, R); this.prevu = null; G.last = a; G.hitT = 1.2; return true;
@@ -278,9 +279,9 @@ export class Juste {
       if (k.t > 2.5) { this.efface(1); a.fige = false; a.rt = 0; k.ph = 2; k.t = 0; k.p2 = c.position.clone(); } return;
     }
     // au large : on suit la réaction jusqu'à la chute, ou le temps de comprendre qu'il faut doubler
-    const P = a.c.root.position.clone().addScaledVector(a.state === 'dead' ? D.clone().set(0, 0, 0) : a.vel, .16), R = (port ? 3.3 : 2.8) + 1.45 * h, n = new V3(Math.sin(a.cv), 0, Math.cos(a.cv)), W = P.clone(); if (a.state !== 'dead' && a.v > 2.5) k.n2 = n.multiplyScalar((k.n2 ? n.dot(k.n2) : n.dot(S) - 1.6 * n.dot(D)) < 0 ? -1 : 1); // il court : on se met à sa hauteur, de profil
-    if (k.n2) W.addScaledVector(k.n2, R).addScaledVector(D, -R * .25); else W.addScaledVector(S, R).addScaledVector(D, -R * .42); W.y = Math.max(height(W.x, W.z) + .9, P.y + .6 + h * .55); if (a.state !== 'dead') k.p2.addScaledVector(a.vel, dt * .8 * smooth(.3, 1.2, k.t)); k.p2.lerp(W, 1 - Math.exp(-dt * 2.6)); k.p2.y = Math.max(k.p2.y, height(k.p2.x, k.p2.z) + .5); c.position.copy(k.p2); k.look.lerp(C_.set(P.x, P.y + .48 * a.H, P.z), 1 - Math.exp(-dt * 8)); c.lookAt(k.look); c.fov = lerp(c.fov, port ? 54 : 38, 1 - Math.exp(-dt * 2)); c.updateProjectionMatrix();
-    if (a.state === 'gone') return this.rends(); if (a.state === 'dead') { k.fin = (k.fin || 0) + dt; if (k.fin > 2.3 && (a.c.dead >= 1 || k.fin > 4)) this.rends(); } else if (k.t > (a.mortel && ZJ[a.zone].q > 1 ? 11 : a.r === 'etourdi' ? 3.2 : 4.2)) this.rends();
+    const vb = a.state === 'dead' ? (a.c.chute && !a.c.chute.fini ? a.c.chute.V.clone().setY(0) : new V3()) : a.vel, P = a.c.root.position.clone().addScaledVector(vb, .16), R = (port ? 3.3 : 2.8) + 1.45 * h, n = new V3(Math.sin(a.cv), 0, Math.cos(a.cv)), W = P.clone(); if (a.state !== 'dead' && a.v > 2.5) k.n2 = n.multiplyScalar((k.n2 ? n.dot(k.n2) : n.dot(S) - 1.6 * n.dot(D)) < 0 ? -1 : 1); // il court : on se met à sa hauteur, de profil
+    if (k.n2) W.addScaledVector(k.n2, R).addScaledVector(D, -R * .25); else W.addScaledVector(S, R).addScaledVector(D, -R * .42); { const s = height(W.x, W.z) + .9, y = P.y + .6 + h * .55; W.y = Math.max(s, (Math.max(s, y) + Math.min(s, y)) / 2); } k.p2.addScaledVector(vb, dt * (a.v0 ? 1 : .8 * smooth(.3, 1.2, k.t)) * this.kts(k)); k.p2.lerp(W, 1 - Math.exp(-dt * 2.6)); k.p2.y = Math.max(k.p2.y, height(k.p2.x, k.p2.z) + .5); c.position.copy(k.p2); k.look.lerp(C_.set(P.x, P.y + .48 * a.H, P.z), 1 - Math.exp(-dt * 8)); c.lookAt(k.look); c.fov = lerp(c.fov, port ? 54 : 38, 1 - Math.exp(-dt * 2)); c.updateProjectionMatrix();
+    if (a.state === 'gone') return this.rends(); if (a.state === 'dead') { k.fin = (k.fin || 0) + dt; if (k.fin > 2.3 && (a.c.dead >= 1 || k.fin > 4)) this.rends(); } else if (k.t > (this.suivi?.(a) || a.mortel && ZJ[a.zone].q > 1 ? 11 : a.r === 'etourdi' ? 3.2 : 4.2)) this.rends();
   }
   rends() { const G = this.G; G.endKc(); G.cam.near = .06; this.vise(.0035); this.fiT = 0; G.ui.fiche(null); }
   passe() { const k = this.G.kc; if (!k || k.ph === 0) return; if (k.ph === 1 && k.t > .9) k.t = Math.max(k.t, 2.16); else if (k.ph === 2 && k.t > .6) this.rends(); }
@@ -290,7 +291,7 @@ export class Juste {
   get mire() { const a = this.a; return a?.state === 'run' ? a.c.root.position : null; }
   lue() { return Math.round(this.a?.d || 0); }
   temps() { return `${Math.max(1, this.n)} sur ${this.tot}`; }
-  jauge() { const a = this.a; if (!a || a.state !== 'run') return ['On attend le suivant', 0]; return a.r ? [a.mortel ? 'Touché' : 'Blessé, doublez', clamp(1 - a.rt / 34), a.mortel ? '' : 'ch'] : a.e === 'broute' || a.e === 'pas' ? ['Calme', 1] : a.e === 'part' ? ['Il s’en va', .1, 'ch'] : ['Inquiet', 1 - a.peur * .33, a.peur > 1 ? 'ch' : '']; }
+  jauge() { const a = this.a; if (!a || a.state !== 'run') return ['On attend le suivant', 0]; return a.r ? [a.mortel ? 'Touché' : 'Blessé, doublez', clamp(1 - a.rt / (this.patience || 34)), a.mortel ? '' : 'ch'] : a.e === 'broute' || a.e === 'pas' ? ['Calme', 1] : a.e === 'part' ? ['Il s’en va', .1, 'ch'] : ['Inquiet', 1 - a.peur * .33, a.peur > 1 ? 'ch' : '']; }
   detail() { return `${this.nets} ${this.nets > 1 ? 'balles nettes' : 'balle nette'}`; }
   fini() { return [this.nets === this.tot ? 'Huit balles, huit animaux !' : `${this.pris} sur ${this.tot}`, `${this.nets} d’une seule balle bien placée`]; }
   sortie() { const G = this.G; this.efface(); U.uOnde.value.w = 99; G.ui.fiche?.(null); G.wake.scale.set(1, 1, 1); G.cam.near = .06; G.cam.updateProjectionMatrix(); this.gm?.dispose(); this.mm?.dispose(); }

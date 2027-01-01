@@ -1,12 +1,13 @@
 // Personnages, mains en vue subjective et carabines.
 import * as THREE from 'three';
 import DATA from './data-people.js';
+import { makeArme, cartoucheDe, setEnvArmes } from './armes3d.js';
 import { U, patch, decodeMesh, clamp, lerp, smooth } from './fx.js';
 
 export const NAMES = DATA.gaspard.names;
 const PAR = { spine: 'hips', chest: 'spine', neck: 'chest', head: 'neck', armL: 'chest', foreL: 'armL', handL: 'foreL', armR: 'chest', foreR: 'armR', handR: 'foreR', thighL: 'hips', shinL: 'thighL', thighR: 'hips', shinR: 'thighR' };
 
-let env = null; export const setEnv = (t) => { env = t; for (const m of all) { m.envMap = t; m.needsUpdate = true; } };
+let env = null; export const setEnv = (t) => { env = t; setEnvArmes(t); for (const m of all) { m.envMap = t; m.needsUpdate = true; } };
 const all = [];
 /** Matière unique : peau, velours, loden, cuir, camouflage, laine, bois ciré, acier. */
 export function cloth(o = {}) {
@@ -48,7 +49,7 @@ export class Person {
     this.skel = new THREE.Skeleton(list, inv); this.mesh = new THREE.SkinnedMesh(geo(kind), o.mat || M()); this.mesh.bind(this.skel, new THREE.Matrix4()); this.mesh.bindMode = 'detached'; this.mesh.bindMatrixInverse.identity(); this.mesh.frustumCulled = false; this.mesh.castShadow = true; this.mesh.receiveShadow = true;
     this.mesh.matrixAutoUpdate = false; this.mesh.matrixWorldAutoUpdate = false; this.mesh.matrixWorld.identity(); this.root.add(this.mesh);
     if (o.gun !== false) { // carabine à la bretelle
-      const g = this.gun = makeRifle(kind, false); const C = J.chest; g.scale.setScalar(1.12); g.position.set(-.19 - C[0], 1.36 - C[1], -.20 - C[2]); g.rotation.set(1.45, .10, 0, 'YXZ'); this.b.chest.add(g);
+      const g = this.gun = makeArme(o.arme || PORTE[kind] || PORTE.gaspard, false); const C = J.chest; g.scale.setScalar(1.12); g.position.set(-.19 - C[0], 1.36 - C[1], -.20 - C[2]); g.rotation.set(1.45, .10, 0, 'YXZ'); this.b.chest.add(g);
     }
   }
   update(dt) {
@@ -62,71 +63,14 @@ export class Person {
   dispose() { this.root.parent?.remove(this.root); this.skel.dispose(); }
 }
 
-// ---------- carabines
-const lathe = (pts, seg = 28) => { const g = new THREE.LatheGeometry(pts.map(([z, r]) => new THREE.Vector2(r, z)), seg); g.rotateX(Math.PI / 2); return g; }; // axe z, points (z, rayon)
-const mets = {}; const metal = (c, r, m = .95) => mets[c + r] ||= (() => { const q = patch(new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m, envMap: env, envMapIntensity: .75 }), { key: 'metal', rough: 'roughnessFactor*=.85+.4*vn(vWP.xy*0.+gl_FragCoord.xy*.0);' }); all.push(q); return q; })();
-/** boîte aux arêtes arrondies, le long de z */
-const boite = (w, h, d, r) => { const s = new THREE.Shape(), a = w / 2 - r, b = h / 2 - r; s.moveTo(a, -b - r / 2); s.absarc(a - r / 2 + r / 2, -b, r / 2, -Math.PI / 2, 0); s.absarc(a, b, r / 2, 0, Math.PI / 2); s.absarc(-a, b, r / 2, Math.PI / 2, Math.PI); s.absarc(-a, -b, r / 2, Math.PI, Math.PI * 1.5); return new THREE.ExtrudeGeometry(s, { depth: d - r, bevelEnabled: true, bevelThickness: r / 2, bevelSize: r / 2, bevelSegments: 4, curveSegments: 6 }).translate(0, 0, -(d - r) / 2); };
-/** Fusils de chasse : juxtaposé, superposé, semi-auto, à pompe. */
-/** vue de l'œil : la crosse, collée à la joue, s'affine et descend pour ne pas boucher la vue */
-const fps = {}; function geoVue(K) { return fps[K] ||= (() => { const G = geo(K), g = new THREE.BufferGeometry(); for (const k in G.attributes) g.setAttribute(k, G.attributes[k]); g.setIndex(G.index); g.boundingSphere = G.boundingSphere; const P = G.attributes.position.clone(); for (let i = 0; i < P.count; i++) { const t = smooth(.05, .26, P.getZ(i)); P.setX(i, P.getX(i) * (1 - .40 * t)); P.setY(i, P.getY(i) - .040 * t); } g.setAttribute('position', P); return g; })(); }
-/** sépare la crosse et le devant : sur un fusil qui bascule, le devant part avec les canons */
-function coupe(K, z0, vue) { const G = vue ? geoVue(K) : geo(K), P = G.attributes.position, I = G.index, a = [], b = []; for (let i = 0; i < I.count; i += 3) { const t = [I.getX(i), I.getX(i + 1), I.getX(i + 2)]; (P.getZ(t[0]) + P.getZ(t[1]) + P.getZ(t[2]) < 3 * z0 ? a : b).push(...t); } return [a, b].map((x) => { const g = new THREE.BufferGeometry(); for (const k in G.attributes) g.setAttribute(k, G.attributes[k]); g.setIndex(x); g.boundingSphere = G.boundingSphere; return g; }); }
-/** une cartouche : l'étui rouge, le culot de laiton tourné vers l'arrière (+z) */
-export function cartouche() { const g = new THREE.Group(), a = new THREE.Mesh(new THREE.CylinderGeometry(.0088, .0088, .050, 18).rotateX(Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0xb3201a, roughness: .5 })), b = new THREE.Mesh(new THREE.CylinderGeometry(.0097, .0092, .014, 18).rotateX(Math.PI / 2), metal(0xd9a944, .3)); b.position.z = .031; g.add(a, b); return g; }
-function makeFusil(kind, fpsView, o = {}) {
-  const g = new THREE.Group(), F = o.fin || {}, acier = F.a ? metal(...F.a) : metal(0x23262b, .46, .8), noir = metal(0x101113, .62, .3), argent = F.a ? acier : metal(0x8d9299, .40), or = metal(0xc79a3e, .28), bois = F.c ? metal(...F.c) : new THREE.MeshStandardMaterial({ color: 0x4a2814, roughness: .42, envMap: env, envMapIntensity: .5 }); if (!F.c) all.push(bois);
-  const dbl = kind === 'juxta' || kind === 'superpose', K = kind === 'auto' ? 'sa' : kind === 'pompe' ? 'sg' : kind === 'superpose' ? 'st' : 'sg'; const mc = F.c ? metal(...F.c) : M(), piv = new THREE.Group(); piv.position.set(0, -.022, -.10); g.add(piv); if (dbl) { const [av, ar] = coupe(K, -.056, fpsView), a = new THREE.Mesh(av, mc); a.position.set(0, .022, .10); piv.add(a); g.add(new THREE.Mesh(ar, mc)); } else g.add(new THREE.Mesh(fpsView ? geoVue(K) : geo(K), mc));
-  const add = (geom, m, x = 0, y = 0, z = 0, p = piv) => { const q = new THREE.Mesh(geom, m); q.position.set(x, p === piv ? y + .022 : y, p === piv ? z + .10 : z); p.add(q); return q; };
-  const mz = kind === 'pompe' ? -.76 : kind === 'auto' ? -.80 : -.84, canon = (x, y) => { add(lathe([[mz, .0001], [mz, .0088], [mz + .003, .0112], [-.45, .0116], [-.20, .0135], [-.05, .0162], [-.045, .0001]]), acier, x, y); add(lathe([[mz - .0006, .0001], [mz - .0006, .0086]], 18), metal(0x040404, 1, 0), x, y); };
-  let top = .0125; if (kind === 'juxta') { canon(-.0116, 0); canon(.0116, 0); add(new THREE.BoxGeometry(.0105, .004, Math.abs(mz) - .06), noir, 0, .0095, (mz - .06) / 2); top = .0118; } else if (kind === 'superpose') { canon(0, .002); canon(0, -.0215); for (const s of [-1, 1]) add(new THREE.BoxGeometry(.002, .010, Math.abs(mz) - .1), acier, s * .0098, -.010, (mz - .06) / 2); add(new THREE.BoxGeometry(.0085, .004, Math.abs(mz) - .06), noir, 0, .0155, (mz - .06) / 2); top = .0178; } else { canon(0, .002); add(new THREE.BoxGeometry(.0080, .004, Math.abs(mz) - .06), noir, 0, .0155, (mz - .06) / 2); top = .0178; add(new THREE.CylinderGeometry(.0112, .0112, .46, 20).rotateX(Math.PI / 2), kind === 'pompe' ? noir : acier, 0, -.0235, -.28); add(new THREE.SphereGeometry(.0114, 16, 10), noir, 0, -.0235, -.51); }
-  // ligne de mire : l'encoche (mire) et la perle (guidon) sont à la même hauteur yl, l'œil se place exactement dessus
-  const yl = kind === 'juxta' ? .0262 : kind === 'superpose' ? .0290 : .0325, zm = dbl ? -.066 : -.050, ym = kind === 'juxta' ? .012 : kind === 'superpose' ? .0165 : .018; add(new THREE.CylinderGeometry(.0022, .0034, yl - top, 10), noir, 0, (yl + top) / 2 - .003, mz + .012); add(new THREE.SphereGeometry(.0086, 18, 12), new THREE.MeshBasicMaterial({ color: 0xffa62e }), 0, yl, mz + .010); g.userData.guidon = new THREE.Vector3(0, yl, mz + .010); g.userData.mire = new THREE.Vector3(0, yl, zm);
-  { const p = dbl ? piv : g, h0 = yl - .0058; for (const s of [-1, 1]) add(boite(.0062, yl + .0052 - ym, .006, .0008), noir, s * .0092, (yl + .0052 + ym) / 2, zm, p); add(new THREE.BoxGeometry(.0244, h0 - ym + .002, .0062), noir, 0, (h0 + ym) / 2, zm, p); }
-  if (dbl) { add(new THREE.CapsuleGeometry(.0205, .20, 6, 18).rotateX(Math.PI / 2).scale(1.05, .72, 1), bois, 0, kind === 'juxta' ? -.011 : -.032, -.205); const b = add(boite(kind === 'juxta' ? .046 : .038, kind === 'juxta' ? .036 : .050, .105, .009), argent, 0, kind === 'juxta' ? -.005 : -.011, .002, g); b.castShadow = !fpsView; for (const s of [-1, 1]) { const p = add(new THREE.CircleGeometry(.0125, 22), or, s * (kind === 'juxta' ? .0236 : .0196), -.008, .0, g); p.rotation.y = s * Math.PI / 2; } g.userData.canons = piv; }
-  else { add(boite(.036, .056, .19, .012), noir, 0, -.009, .02, g); const ft = new THREE.Group(); g.add(ft); if (kind === 'pompe') { add(new THREE.CylinderGeometry(.0215, .0215, .17, 22).rotateX(Math.PI / 2), bois, 0, -.0215, -.33, ft); for (let i = 0; i < 9; i++) add(new THREE.TorusGeometry(.0214, .0016, 6, 22), noir, 0, -.0215, -.265 - i * .0165, ft); g.userData.pompe = ft; } else add(new THREE.CapsuleGeometry(.0215, .22, 6, 18).rotateX(Math.PI / 2).scale(1, .95, 1), bois, 0, -.018, -.24, ft); }
-  if (fpsView) { const L = g.userData.cart = []; if (dbl) for (const [x, y] of kind === 'juxta' ? [[-.0116, 0], [.0116, 0]] : [[0, .002], [0, -.0215]]) { const c = cartouche(); c.userData.p = [x, y + .022, .026]; c.visible = false; piv.add(c); L.push(c); add(new THREE.CircleGeometry(.0095, 20), new THREE.MeshBasicMaterial({ color: 0x050505 }), x, y, -.0444); } else { const c = cartouche(); c.visible = false; g.add(c); L.push(c); } }
-  const bolt = new THREE.Group(); if (!dbl) { const c = new THREE.Mesh(new THREE.CapsuleGeometry(.004, .012, 4, 10).rotateZ(Math.PI / 2), argent); c.position.set(.022, -.002, .01); bolt.add(c); } g.add(bolt); g.userData.bolt = bolt; g.userData.muzzle = new THREE.Vector3(0, 0, mz - .02); g.userData.eject = new THREE.Vector3(.02, .012, .02);
-  g.traverse((q) => { if (q.isMesh) { q.castShadow = !fpsView; q.receiveShadow = false; if (fpsView) q.frustumCulled = false; } }); return g;
-}
-export function makeRifle(kind, fpsView = true, o = {}) {
-  if (o.fusil) return makeFusil(kind, fpsView, o);
-  const opt = o.opt || 'approche', dbl = o.dbl;
-  const k = kind[0], g = new THREE.Group(), F = o.fin || {}, steel = F.a ? metal(...F.a) : metal(k === 't' ? 0x55585e : 0x1c1e22, k === 'g' ? .42 : .3), black = metal(0x101113, .45, .6), gold = metal(0xc79a3e, .28), silver = metal(0xb8bcc2, .22);
-  const st = new THREE.Mesh(fpsView ? geoVue('s' + k) : geo('s' + k), F.c ? metal(...F.c) : M()); g.add(st); const add = (geom, m, x = 0, y = 0, z = 0) => { const o = new THREE.Mesh(geom, m); o.position.set(x, y, z); g.add(o); return o; };
-  const mz = k === 'a' ? -.74 : k === 't' ? -.80 : -.78;
-  for (const bx of dbl ? [-.0098, .0098] : [0]) add(lathe([[mz, .0001], [mz, .0062], [mz + .004, .0085], [mz + .02, .0088], [-.45, .0098], [-.22, .0128], [-.12, .0165], [-.06, .0168]]), steel, bx);
-  for (const bx of dbl ? [-.0098, .0098] : [0]) add(lathe([[mz - .0005, .0001], [mz - .0005, .0042]], 14), metal(0x050505, 1, 0), bx);
-  if (dbl) { const p = add(new THREE.CapsuleGeometry(.021, .07, 6, 20).rotateX(Math.PI / 2), silver, 0, -.006, -.015); p.scale.set(1.1, 1, 1); add(new THREE.BoxGeometry(.006, .005, .60), steel, 0, .009, -.42); }
-  add(new THREE.CapsuleGeometry(.0172, .17, 6, 20).rotateX(Math.PI / 2), k === 't' ? silver : steel, 0, -.001, .02); // boîtier
-  if (k === 't') for (const s of [-1, 1]) { const p = add(new THREE.CapsuleGeometry(.0105, .06, 4, 14).rotateX(Math.PI / 2), gold, s * .0082, -.004, .02); p.scale.x = .95; }
-  if (opt !== 'point') add(new THREE.BoxGeometry(.004, .012, .018), black, 0, .014, mz + .03); if (opt !== 'point') add(new THREE.SphereGeometry(opt === 'libre' ? .0050 : .0022, 12, 10), k === 'a' || opt === 'libre' ? new THREE.MeshBasicMaterial({ color: 0xff5a10 }) : gold, 0, .021, mz + .024);
-  if (opt === 'libre') { g.userData.guidon = new THREE.Vector3(0, .021, mz + .024); g.userData.mire = new THREE.Vector3(0, .021, -.245); }
-  // culasse mobile
-  const bolt = new THREE.Group(); bolt.add(new THREE.Mesh(lathe([[.025, .0001], [.025, .0085], [.121, .0085], [.1245, .0072], [.1245, .0052], [.1225, .0046], [.1225, .0001]], 40), silver)); bolt.add(new THREE.Mesh(lathe([[.1210, .0001], [.1210, .0028], [.1262, .0024], [.1268, .0001]], 24), black)); const arm = new THREE.Mesh(new THREE.CylinderGeometry(.0042, .0038, .05, 10), silver); arm.position.set(.024, -.010, .098); arm.rotation.z = -2.03; const kn = new THREE.Mesh(new THREE.SphereGeometry(.0098, 16, 12), k === 't' ? metal(0x5a2f16, .4, .1) : steel); kn.position.set(.046, -.023, .100); bolt.add(arm, kn); g.add(bolt); bolt.visible = !dbl;
-  // hausse
-  if (opt === 'libre') { for (const s of [-1, 1]) add(new THREE.BoxGeometry(.0085, .011, .004), black, s * .0078, .0165, -.245); add(new THREE.BoxGeometry(.024, .006, .006), black, 0, .0125, -.245); }
-  // lunette
-  const sc = new THREE.Group(), R = o.opt ? (opt === 'approche' ? 1.22 : .66) : k === 'a' ? 1.18 : k === 't' ? 1.05 : .92; sc.position.set(0, .046 + (R - 1) * .02, .03); g.add(sc); const sm = (geom, m, x = 0, y = 0, z = 0) => { const o = new THREE.Mesh(geom, m); o.position.set(x, y, z); sc.add(o); return o; };
-  sm(lathe([[-.185, .0225 * R], [-.186, .0245 * R], [-.13, .0245 * R], [-.095, .0152], [.075, .0152], [.10, .0205 * R], [.150, .0205 * R], [.152, .0185 * R]], 32), black);
-  sm(new THREE.CylinderGeometry(.0125, .0135, .024, 20), black, 0, .022, -.005); sm(new THREE.CylinderGeometry(.0125, .0135, .024, 20).rotateZ(-Math.PI / 2), black, .022, 0, -.005);
-  const ln = new THREE.MeshPhysicalMaterial({ color: k === 'a' ? 0x3a1450 : 0x10203a, roughness: .05, metalness: .9, envMap: env, envMapIntensity: 2 }); all.push(ln); sm(new THREE.SphereGeometry(.05, 22, 8, 0, 6.3, 0, .46).rotateX(-Math.PI / 2).scale(R, R, 1), ln, 0, 0, -.135); sm(new THREE.CircleGeometry(.0185 * R, 26), ln, 0, 0, .149);
-  if (k === 't') sm(lathe([[-.128, .0252 * R], [-.122, .0252 * R]]), gold);
-  if (k === 'a') { sm(new THREE.BoxGeometry(.012, .02, .03), black, -.022, 0, -.01); const led = sm(new THREE.SphereGeometry(.003, 8, 6), new THREE.MeshBasicMaterial({ color: 0xff2010 }), -.029, .006, -.01); g.userData.led = led; const tag = new THREE.Mesh(new THREE.PlaneGeometry(.022, .034), new THREE.MeshStandardMaterial({ color: 0xf4f0e2, side: THREE.DoubleSide, roughness: .8 })); tag.position.set(-.03, -.028, -.10); tag.rotation.set(.2, .5, .1); sc.add(tag); }
-  for (const z of [-.05, .045]) { sm(new THREE.TorusGeometry(.0165, .0035, 8, 24), black, 0, 0, z); sm(new THREE.BoxGeometry(.012, .026, .012), black, 0, -.022 * R, z); }
-  if (opt === 'libre' || opt === 'point') { sc.clear(); g.userData.led = null; }
-  if (opt === 'point') { // viseur ouvert
-for (const z of [-.040, -.030]) sm(new THREE.TorusGeometry(.0255, .0022, 10, 48).scale(1, .84, 1), black, 0, 0, z); sm(new THREE.CylinderGeometry(.0268, .0268, .011, 48, 1, true).rotateX(Math.PI / 2).scale(1, .84, 1), black, 0, 0, -.035); sm(new THREE.BoxGeometry(.034, .012, .055), black, 0, -.0265, -.03);
-    const gl = new THREE.MeshBasicMaterial({ color: 0x9fc4ff, transparent: true, opacity: .05, depthWrite: false }); sm(new THREE.CircleGeometry(.023, 36).scale(1, .83, 1), gl, 0, 0, -.036);
-  }
-  g.userData.bolt = bolt; g.userData.muzzle = new THREE.Vector3(0, 0, mz - .02); g.userData.eject = new THREE.Vector3(.02, .012, .05);
-  if (k === 'g') { const tape = sm(lathe([[-.03, .0162], [-.012, .0162]]), new THREE.MeshStandardMaterial({ color: 0x4a4a46, roughness: .9 })); tape.visible = false; }
-  g.traverse((o) => { if (o.isMesh) { o.castShadow = !fpsView; o.receiveShadow = false; if (fpsView) o.frustumCulled = false; } });
-  return g;
-}
+// Les armes viennent de js/armes3d.js.
+/** armes de départ de chaque chasseur, quand ce n'est pas celle du joueur */
+const PORTE = { gaspard: { id: 'verrou', visee: 'mire', crosse: 'origine', bretelle: 'ficelle' }, thibault: { id: 'lineaire', visee: 'lun2', crosse: 'select', bretelle: 'cuir', mag: 'c3' }, aymar: { id: 'semi', visee: 'pr1', crosse: 'noir', bretelle: 'neo', mag: 'c5' } };
+/** une cartouche de chasse vide, pour l'éjection */
+export const cartouche = () => cartoucheDe('plomb');
 /** Bras et carabine attachés à la caméra. */
-export function makeViewModel(kind, mod = kind, o = {}) {
-  const v = new THREE.Group(), r = makeRifle(mod, true, o), G = geo('h' + kind[0]), d = DATA['h' + kind[0]]; v.add(r);
+export function makeViewModel(kind, c) {
+  const v = new THREE.Group(), r = makeArme({ ...c, bretelle: 'sans' }, true), G = geo('h' + kind[0]), d = DATA['h' + kind[0]]; v.add(r);
   const part = (q) => { const g = new THREE.BufferGeometry(); for (const k in G.attributes) if (!/skin/.test(k)) g.setAttribute(k, G.attributes[k]); g.setIndex(G.index); g.setDrawRange(...d.g[q]); g.boundingSphere = G.boundingSphere; const m = new THREE.Mesh(g, M()); m.frustumCulled = false; v.add(m); return m; };
   v.userData = { rifle: r, L: part('L'), R: part('R') }; return v;
 }

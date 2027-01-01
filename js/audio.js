@@ -43,8 +43,8 @@ export const audio = {
   noise(o, t, dur, type, f0, f1, vol, q = 1, atk = .002) { const s = A.createBufferSource(); s.buffer = noiseB; s.loop = true; s.playbackRate.value = rnd(.9, 1.1); const f = A.createBiquadFilter(); f.type = type; f.Q.value = q; f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + dur); const g = A.createGain(); g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(vol, t + atk); g.gain.exponentialRampToValueAtTime(.0001, t + dur); s.connect(f); f.connect(g); g.connect(o); s.start(t, Math.random() * 2); s.stop(t + dur + .05); },
   tone(o, t, dur, type, f0, f1, vol, atk = .004) { const s = A.createOscillator(); s.type = type; s.frequency.setValueAtTime(f0, t); s.frequency.exponentialRampToValueAtTime(Math.max(10, f1), t + dur); const g = A.createGain(); g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(vol, t + atk); g.gain.exponentialRampToValueAtTime(.0001, t + dur); s.connect(g); g.connect(o); s.start(t); s.stop(t + dur + .05); return s; },
   /** Coup de feu. k : calibre (voir TIR) ; loin : arme d'un voisin ; arme : mécanique ; dbl : canons courts de l'express */
-  shot(k = 'c7', az = null, d = 0, arme = '', dbl = false) {
-    if (!A) return; const T = TIR[k] || TIR.c7, t = now(), vol = (d ? .9 : 1.1) * T.vol, o = this.out(az, d, (d ? 1.2 : 1.1) * T.salle, vol), g = A.createGain(), sat = A.createWaveShaper(); g.gain.value = T.gras; sat.curve = SAT; sat.oversample = '2x'; const hp = A.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = T.lourd >= .5 ? 125 : 80; hp.Q.value = .5; g.connect(sat); sat.connect(hp); hp.connect(o); // les tout petits haut-parleurs vivent au-dessus de 200 Hz : le grave leur arrive par ses harmoniques
+  shot(k = 'c7', az = null, d = 0, arme = '', dbl = false, sil = 0) {
+    if (!A) return; if (sil) return this.etouffe(k, sil, dbl); const T = TIR[k] || TIR.c7, t = now(), vol = (d ? .9 : 1.1) * T.vol, o = this.out(az, d, (d ? 1.2 : 1.1) * T.salle, vol), g = A.createGain(), sat = A.createWaveShaper(); g.gain.value = T.gras; sat.curve = SAT; sat.oversample = '2x'; const hp = A.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = T.lourd >= .5 ? 125 : 80; hp.Q.value = .5; g.connect(sat); sat.connect(hp); hp.connect(o); // les tout petits haut-parleurs vivent au-dessus de 200 Hz : le grave leur arrive par ses harmoniques
     const f = dbl ? 1.12 : arme === 'aymar' ? 1.06 : 1, L = T.long * (dbl ? .9 : 1);
     // claquement sec de la balle, puis souffle de la bouche, puis coup de poitrine
     this.noise(o, t, .012 + .010 * T.sec, 'highpass', T.claque * f, T.claque * .5, 1.7 * T.sec, .6, .0004); this.noise(o, t + .006, .07, 'bandpass', T.claque * .62, T.claque * .22, .9 * T.sec, .8, .0008);
@@ -57,6 +57,18 @@ export const audio = {
     // l'écho revient des lisières, plus long et plus sourd avec les gros calibres
     T.echo.forEach(([dt, v, fr, dur], i) => { const e = this.out(az === null ? (i % 2 ? .8 : -.8) + rnd(-.3, .3) : az, 60, 1.8, .85 * vol); this.noise(e, t + dt * rnd(.95, 1.05), dur, 'lowpass', fr, 95, v, .7, .03 + .03 * i); });
   },
+  /** coup de feu au silencieux : un souffle court, le claquement de la balle au loin, et le métal qui travaille */
+  etouffe(k, sil, dbl) {
+    const T = TIR[k] || TIR.c7, t = now(), o = this.out(null, 0, .5, .85 * T.vol * (.55 + sil)), g = A.createGain(); g.gain.value = .8 + .8 * sil; g.connect(o);
+    this.noise(g, t, .07 + .05 * sil, 'lowpass', 1500 + 1800 * sil, 260, 1.5, .8, .002); this.noise(g, t + .012, .20 + .16 * sil, 'bandpass', 620, 240, .8, .7, .006);
+    this.tone(g, t, .11, 'triangle', T.corps * 1.6, T.corps * .6, .9, .001); this.tone(g, t + .003, .18, 'sine', T.corps, T.corps * .4, .8, .002);
+    this.noise(o, t + .028, .016, 'highpass', 4200, 2600, .55 * sil + .15, .7, .0004); this.noise(o, t + .05, .03, 'bandpass', 3100, 2300, .30, 6, .001);
+    const e = this.out(-.5, 60, 1.6, .30 * sil * T.vol); this.noise(e, t + .22, .7, 'lowpass', 900, 140, .7, .7, .05);
+  },
+  /** une pièce se monte : elle glisse, se verrouille, puis tinte ; or : plus la pièce est belle, plus le tintement est riche */
+  monte(n = 0) { if (!A) return; const t = now(), o = this.out(null, 0, .16, .95); this.noise(o, t, .10, 'bandpass', 2600, 4200, .30, 3, .02); this.noise(o, t + .11, .04, 'bandpass', 1900, 1200, 1.3, 4, .0008); this.tone(o, t + .11, .07, 'square', 420, 250, .16, .0008); this.noise(o, t + .19, .03, 'bandpass', 3300, 2500, .8, 6, .0006); this.tone(o, t + .11, .16, 'sine', 120, 62, .7, .001); for (let i = 0; i <= n; i++) this.tone(o, t + .22 + i * .065, .5, 'sine', [1046, 1318, 1568, 2093, 2637, 3136][Math.min(5, i)], [1046, 1318, 1568, 2093, 2637, 3136][Math.min(5, i)], .10, .002); },
+  /** une poignée de louis d'or */
+  louis(n = 4) { if (!A) return; const t = now(), o = this.out(null, 0, .12, .6); for (let i = 0; i < n; i++) { const f = 3400 + (i * 733) % 1500; this.tone(o, t + i * .055, .14, 'triangle', f, f * .985, .16, .0008); this.tone(o, t + i * .055, .09, 'sine', f * 1.52, f * 1.5, .08, .0008); } },
   bolt(k, m = 1) { if (!A) return; const t = now(), o = this.out(null, 0, .12, .65 + .15 * m); const c = (dt, f, v) => { dt *= m; f /= m * m; this.noise(o, t + dt, .035, 'bandpass', f, f * .7, v, 5, .0008); this.tone(o, t + dt, .03, 'square', f * .52, f * .4, v * .10, .0005); };
     if (k === 'aymar') { c(.03, 3000, .7); c(.09, 2200, .8); } else if (k === 'thibault') { c(.16, 2700, .7); this.noise(o, t + .20, .09, 'bandpass', 3600, 4800, .14, 3, .02); c(.33, 2300, .9); c(.37, 3500, .4); } else { c(.22, 2100, .8); this.noise(o, t + .28, .14, 'bandpass', 2800, 4200, .16, 3, .03); c(.45, 1800, .7); this.noise(o, t + .62, .13, 'bandpass', 4200, 2600, .16, 3, .03); c(.78, 2000, .9); c(.88, 3000, .5); }
     this.tone(o, t + (k === 'aymar' ? .5 : .62), .25, 'triangle', 5200, 4900, .05); this.tone(o, t + (k === 'aymar' ? .62 : .8), .16, 'triangle', 5600, 5300, .035); },

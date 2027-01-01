@@ -46,6 +46,9 @@ export const ZJ = {
   jambe: { n: 'Jambe arrière', r: 'troisAr', q: 0, dit: 'La patte arrière ne porte plus. Doublez.' },
   jarret: { n: 'Jarret', r: 'troisAr', q: 0, dit: 'Le jarret lâche, il boite bas. Doublez.' },
   sabot: { n: 'Sabot', r: 'effleure', q: -1, dit: 'Il lève la patte, surpris, et détale.' },
+  trompe: { n: 'Trompe', r: 'secoue', q: -1, dit: 'Il enroule la trompe et recule, vexé.' },
+  defense: { n: 'Dans la défense', r: 'sonne', q: -1, dit: 'L’ivoire a tout pris : sonné un instant, puis il file.' },
+  casque: { n: 'Dans le casque', r: 'sonne', q: -1, dit: 'La corne est épaisse comme un pavé. Il secoue la tête.' },
   queue: { n: 'Queue', r: 'effleure', q: -1, dit: 'Un cheveu trop en arrière : il détale.' },
 };
 for (const k in ZJ) ZONES['j_' + k] = ZJ[k].n; // pour le récapitulatif
@@ -56,10 +59,17 @@ const DANS = { coeur: 'le cœur', vaisseaux: 'les gros vaisseaux', poumons: 'les
 
 /* ---------- anatomie : des ellipsoïdes et des tubes dans le repère de repos, attachés aux os du squelette */
 const TRONC = { boar: [.36, .80, .95, .25], stag: [.72, 1.265, 1.30, .24], roe: [.43, .745, .75, .13], mouflon: [.59, 1.155, 1.205, .25] }; // ventre, dos, garrot, demi-largeur
+/** Espèces ajoutées après coup : le tronc est mesuré sur le maillage, il suit donc toute retouche du modèle. */
+function mesure(c) {
+  const g = c.mesh.geometry, P = g.attributes.position, S = g.attributes.skinIndex, w = g.attributes.skinWeight, n = c.skel.bones.map((b) => b.name), J = c.J, L = J.S[0] - J.HS[0], a = J.HS[0] + .35 * L, b = J.HS[0] + .65 * L; let lo = 9, hi = -9, ga = -9, z = 0; const I = g.index, vus = new Set(); for (let k = 0; k < Math.min(I.count, c.principal); k++) vus.add(I.getX(k));
+  for (const i of vus) { const x = P.getX(i), y = P.getY(i); let m = 0, q = 0; for (let j = 0; j < 4; j++) if (w.getComponent(i, j) > m) { m = w.getComponent(i, j); q = S.getComponent(i, j); } if (!/^(loin|chest|pelvis)$/.test(n[q])) continue; if (x > a && x < b) { lo = Math.min(lo, y); hi = Math.max(hi, y); z = Math.max(z, Math.abs(P.getZ(i))); } if (x > J.S[0] - .2 * L && x < J.S[0] + .1 * L) ga = Math.max(ga, y); } return [lo, hi, Math.max(ga, hi), z * .96];
+}
+/** hauteur au garrot, et cadre de la fiche */
+export const KJ = { boar: { h: .85, box: [-.78, 1.0, -.02, 1.08] }, stag: { h: 1.25, box: [-.85, 1.15, -.02, 1.95] }, roe: { h: .68, box: [-.44, .60, -.02, 1.14] }, mouflon: { h: 1.12, box: [-.82, 1.05, -.02, 1.62] }, kudu: { h: 1.35, box: [-.9, 1.15, -.02, 2.35], c: .055 }, oryx: { h: 1.2, box: [-.9, 1.15, -.02, 2.0], c: .055 }, buffle: { h: 1.1, box: [-.95, 1.2, -.02, 1.45], corne: 'casque', c: .062 }, wart: { h: .82, box: [-.78, 1.0, -.02, 1.08], corne: 'defense', c: .050 }, elephant: { h: 1.5, box: [-.95, 1.35, -.02, 1.75], corne: 'defense', c: .075 }, leopard: { h: .44, box: [-.62, .55, -.02, .66], c: .032 } };
 const COUL = { coeur: 0xff3b30, vaisseaux: 0xff6a4d, poumonG: 0xffa9a0, poumonD: 0xffa9a0, foie: 0xc8553d, rein: 0xd9734e, panse: 0xbfa25a, intestins: 0xc9966b, cerveau: 0xffd6e0, os: 0xf3ecd8 };
 const AN = {};
-export function anatomie(kind, J) {
-  if (AN[kind]) return AN[kind]; const [b, t, g, z] = TRONC[kind], H = t - b, x0 = J.HS[0], L = J.S[0] - x0, X = (u) => x0 + u * L, Y = (v) => b + v * H, O = [], k = L / 1.0;
+export function anatomie(kind, J, cr) {
+  if (AN[kind]) return AN[kind]; const [b, t, g, z] = TRONC[kind] ||= mesure(cr), H = t - b, x0 = J.HS[0], L = J.S[0] - x0, X = (u) => x0 + u * L, Y = (v) => b + v * H, O = [], k = L / 1.0;
   const el = (id, os, u, v, w, rx, ry, rz, c) => O.push({ id, os, c: [X(u), Y(v), w * z], r: [rx * L, ry * H, rz * z], col: c ?? COUL[id] ?? COUL.os });
   const tu = (id, os, A, B, r, c) => O.push({ id, os, a: A, b: B, r, col: c ?? COUL.os });
   el('coeur', 'chest', .825, .27, .06, .082, .165, .40); el('vaisseaux', 'chest', .79, .49, 0, .06, .09, .28);
@@ -80,7 +90,7 @@ export function anatomie(kind, J) {
   }
   const n1 = J.neck1, n2 = J.neck2, h = J.head, d = new V3(h[0] - n1[0], h[1] - n1[1], 0).normalize(), nx = -d.y, ny = d.x, r = (kind === 'boar' ? .105 : .085) * H, up = (kind === 'boar' ? .15 : .05) * H, bas = (kind === 'boar' ? -.20 : -.13) * H, q = (P, e) => [P[0] + nx * e, P[1] + ny * e, 0];
   tu('cervicales', 'neck1', [X(1.0), Y(.72), 0], q(n2, up), r); tu('cervicales', 'neck2', q(n2, up), q(h, up * .8), r); tu('gorge', 'neck1', q(n1, bas), q(n2, bas), r * .72, 0xff9a86); tu('gorge', 'neck2', q(n2, bas), q(h, bas * .8), r * .66, 0xff9a86);
-  const ce = [lerp(h[0], J.ear[0], .45) + .012 * k, lerp(h[1], J.ear[1], .60), 0], rc = { boar: .058, stag: .060, roe: .036, mouflon: .058 }[kind]; O.push({ id: 'cerveau', os: 'head', c: ce, r: [rc * 1.15, rc * .9, rc * .8], col: COUL.cerveau });
+  const ce = [lerp(h[0], J.ear[0], .45) + .012 * k, lerp(h[1], J.ear[1], .60), 0], rc = { boar: .058, stag: .060, roe: .036, mouflon: .058 }[kind] || KJ[kind].c; O.push({ id: 'cerveau', os: 'head', c: ce, r: [rc * 1.15, rc * .9, rc * .8], col: COUL.cerveau });
   return AN[kind] = { O, b, t, g, z, H, L, X, Y };
 }
 
@@ -104,15 +114,15 @@ const nomOs = (c, f) => { const g = c.mesh.geometry, S = g.attributes.skinIndex,
 
 /** La balle entre en o dans la direction d (unitaire). Dit tout : organe décisif, organes traversés, entrée, sortie, écart au cœur. */
 export function autopsie(a, o, d, force) {
-  const c = a.c, F = faces(c, o, d); if (!F.length) return null; const f = F[0], P = o.clone().addScaledVector(d, f.t), g = c.mesh.geometry, pos = g.attributes.position, os = nomOs(c, f), AA = anatomie(a.S.kind, c.J), s = c.scale;
+  const c = a.c, F = faces(c, o, d); if (!F.length) return null; const f = F[0], P = o.clone().addScaledVector(d, f.t), g = c.mesh.geometry, pos = g.attributes.position, os = nomOs(c, f), AA = anatomie(a.S.kind, c.J, c), s = c.scale;
   const r = new V3().fromBufferAttribute(pos, f.a).multiplyScalar(1 - f.u - f.v).addScaledVector(A_.fromBufferAttribute(pos, f.b), f.u).addScaledVector(A_.fromBufferAttribute(pos, f.e), f.v); // entrée, dans le repère de repos
   const bout = f.t + 1.9 * s, fin = F.filter((q) => q.t < bout).pop().t, main = DATAG(c), corne = f.i >= main, lieux = new Map(); let pen = .36 + .46 * force, T = [];
   if (!corne) for (const q of AA.O) { repos(c, q.os, P, d, B_, D_); const k = coupe(q, B_, D_); if (!k || k[1] < 0 || k[0] > fin - f.t + .02) continue; T.push({ q, t: Math.max(0, k[0]), e: k[1] - Math.max(0, k[0]) }); }
   T.sort((x, y) => x.t - y.t); const vu = []; for (const x of T) { if (x.t > pen) break; vu.push(x); pen -= OS[x.q.id] && !lieux.has(x.q.id) ? OS[x.q.id] : 0; if (!lieux.has(x.q.id)) lieux.set(x.q.id, x.t); }
   const ids = [...lieux.keys()], pou = ids.filter((i) => i[0] === 'p' && i.startsWith('poumon')).length, L = ids.filter((i) => !i.startsWith('poumon')); if (pou) L.push(pou > 1 ? 'poumons' : 'poumon');
-  let z = corne ? (a.S.kind === 'mouflon' ? 'cornes' : a.S.kind === 'boar' ? 'museau' : 'bois') : RANG.find((i) => L.includes(i)); const casse = L.includes('omoplate') || L.includes('humerus'); if (casse && /^(coeur|vaisseaux|poumons)$/.test(z)) z = 'plongeon';
+  let z = corne ? KJ[a.S.kind].corne || (a.S.kind === 'boar' ? 'museau' : /stag|roe/.test(a.S.kind) ? 'bois' : 'cornes') : RANG.find((i) => L.includes(i)); const casse = L.includes('omoplate') || L.includes('humerus'); if (casse && /^(coeur|vaisseaux|poumons)$/.test(z)) z = 'plongeon';
   if (!z) { // rien de grave : on nomme l'endroit où elle est entrée
-    const v = (r.y - AA.b) / AA.H, u = (r.x - AA.X(0)) / AA.L; z = /^ear/.test(os) ? 'oreille' : /^tail/.test(os) ? 'queue' : os === 'jaw' ? 'machoire' : os === 'head' ? (r.x > c.J.jaw[0] + .02 * s ? 'museau' : 'machoire') : /^neck/.test(os) ? 'encolure' : /^HU/.test(os) ? 'cuissot' : /^FU/.test(os) ? (v < .12 ? 'sternum' : 'epaule') : /^FL/.test(os) ? 'avantbras' : /^FC/.test(os) ? 'canonav' : /^HL/.test(os) ? 'jambe' : /^HC/.test(os) ? 'jarret' : /H[LR]$/.test(os) ? 'sabot' : v > .80 ? 'dos' : v < .16 ? (u > .62 ? 'sternum' : 'ventre') : u < .14 ? 'cuissot' : u > .9 ? 'epaule' : 'flanc';
+    const v = (r.y - AA.b) / AA.H, u = (r.x - AA.X(0)) / AA.L; z = /^ear/.test(os) ? 'oreille' : /^tail/.test(os) ? 'queue' : os === 'jaw' ? (a.S.kind === 'elephant' ? 'trompe' : 'machoire') : os === 'head' ? (r.x > c.J.jaw[0] + .02 * s ? 'museau' : 'machoire') : /^neck/.test(os) ? 'encolure' : /^HU/.test(os) ? 'cuissot' : /^FU/.test(os) ? (v < .12 ? 'sternum' : 'epaule') : /^FL/.test(os) ? 'avantbras' : /^FC/.test(os) ? 'canonav' : /^HL/.test(os) ? 'jambe' : /^HC/.test(os) ? 'jarret' : /H[LR]$/.test(os) ? 'sabot' : v > .80 ? 'dos' : v < .16 ? (u > .62 ? 'sternum' : 'ventre') : u < .14 ? 'cuissot' : u > .9 ? 'epaule' : 'flanc';
   }
   if (z === 'sabot' && !/H[LR]$/.test(os)) z = /^H/.test(os) ? 'jarret' : 'canonav';
   // le cœur, vu le long de la trajectoire : de combien l'a-t-on manqué ?
@@ -161,7 +171,7 @@ export const REAC = {
 };
 
 export class Juste {
-  constructor(G) { this.G = G; this.n = 0; this.tot = OCC.length; this.att = .4; this.pris = 0; this.nets = 0; this.apresfin = 4.2; this.fi = 0; this.marques = []; this.noms = new Set(); }
+  constructor(G, occ = OCC) { this.G = G; this.occ = occ; this.n = 0; this.tot = occ.length; this.att = .4; this.pris = 0; this.nets = 0; this.apresfin = 4.2; this.fi = 0; this.marques = []; this.noms = new Set(); }
   debut() {
     const G = this.G; this.nv = NIV[G.level]; G.hunt.duree = 1e9; G.limite = 1.15; G.loin = 400; G.portee = 400; G.zero = 90; G.H.zoom = 9; G.H.sway *= this.nv.sway; G.H.breath += 2; G.finesse = .62; G.pitch = -.05; U.uOnde.value.w = 99;
     // la radiographie : une lumière dans le corps, visible à travers la peau
@@ -176,10 +186,10 @@ export class Juste {
     const ux = (x - e.x) / d, uz = (z - e.z) / d; for (const q of G.world.trunks) { const dx = q[0] - e.x, dz = q[1] - e.z, k = dx * ux + dz * uz; if (k > 3 && k < d + 4 && Math.abs(dx * uz - dz * ux) < 2.2) return false; } return true;
   }
   suite() {
-    const G = this.G, o = this.o = OCC[this.n++], [x, z, az] = this.place(o); for (const a of G.animals) if (a.state !== 'gone') { a.dispose(); a.state = 'gone'; } this.efface();
+    const G = this.G, o = this.o = this.occ[this.n++], [x, z, az] = this.place(o); for (const a of G.animals) if (a.state !== 'gone') { a.dispose(); a.state = 'gone'; } this.efface();
     const P = new THREE.CatmullRomCurve3([new V3(x - 1, 0, z), new V3(x, 0, z), new V3(x + 1, 0, z)]), a = this.a = G.spawn({ g: [o.k], chemin: P, bande: 'x', muet: 1 })[0], s = Math.random() < .5 ? 1 : -1;
     // cap : de profil, le corps est en travers de la ligne de visée
-    const c = o.c * Math.PI / 180, prof = -az + (s > 0 ? 0 : Math.PI); a.sens = s; a.cap = a.cv = wrap(prof + s * c); a.H = SPECIES[o.k].scale * { boar: .85, stag: 1.25, roe: .68, mouflon: 1.12 }[a.S.kind]; a.pos.set(x, height(x, z), z); a.v = a.vc = 0; a.e = 'broute'; a.te = rnd(7, 11); a.peur = 0; a.hit = 0; a.tirs = 0; a.head = a.cap; a.c.rx = {}; a.c.fur.visible = false; a.c.graze = o.k === 'cerf' || o.k === 'dixhuit' ? 0 : 1;
+    const c = o.c * Math.PI / 180, prof = -az + (s > 0 ? 0 : Math.PI); a.sens = s; a.cap = a.cv = wrap(prof + s * c); a.H = SPECIES[o.k].scale * KJ[a.S.kind].h; a.pos.set(x, height(x, z), z); a.v = a.vc = 0; a.e = 'broute'; a.te = rnd(7, 11); a.peur = 0; a.hit = 0; a.tirs = 0; a.head = a.cap; a.c.rx = {}; a.c.fur.visible = false; a.c.graze = o.k === 'cerf' || o.k === 'dixhuit' ? 0 : 1;
     a.update = (dt) => this.vit(a, dt); a.test = (p, q) => this.touchee(a, p, q); a.L = 1e9; a.s = 1; a.c.root.visible = true; this.vit(a, .001);
     this.f0 = G.fired; this.fini1 = 0; this.fiche = null; this.prevu = null; G.ui.combo(this.n === this.tot ? 'Le dernier' : SPECIES[o.k].nom, this.n === this.tot ? 5 : 1, o.dit);
   }
@@ -227,16 +237,16 @@ export class Juste {
   }
   /** poil, poussière, fine brume à l'entrée et à la sortie ; une onde court sur la peau, et la marque reste */
   effet(a, R, dir) {
-    const G = this.G, P = this.P, n = R.norm, k = .6 + .5 * G.cal.p, L = a.S.kind === 'boar' ? .13 : .40, poil = (Q, v, N) => { for (let i = 0; i < N; i++) G.fx.add({ x: Q.x + rnd(-.03, .03), y: Q.y + rnd(-.03, .03), z: Q.z + rnd(-.03, .03), vx: v.x * rnd(.6, 4) * k + rnd(-.9, .9), vy: v.y * rnd(.6, 4) * k + rnd(-.3, 1.3), vz: v.z * rnd(.6, 4) * k + rnd(-.9, .9), g: 2.2, drag: 3.2, life: rnd(.5, 1.3), s0: .012, s1: .016, k: 1, r: L, gr: L * .66, b: L * .42, vr: rnd(-9, 9) }); for (let i = 0; i < 7; i++) G.fx.add({ x: Q.x, y: Q.y, z: Q.z, vx: v.x * rnd(.4, 2.6) + rnd(-.3, .3), vy: v.y * rnd(.4, 2.6) + rnd(-.1, .5), vz: v.z * rnd(.4, 2.6) + rnd(-.3, .3), drag: 3.5, life: rnd(.35, .8), s0: .03, s1: rnd(.16, .34), r: .62, gr: .50, b: .42, a: .26 }); };
-    poil(P, n, 34); if (R.sort && !/^(bois|cornes)$/.test(R.zone)) { const S = P.clone().addScaledVector(dir, R.prof); poil(S, dir, 26); for (let i = 0; i < 10; i++) G.fx.add({ x: S.x, y: S.y, z: S.z, vx: dir.x * rnd(1, 6) + rnd(-.6, .6), vy: dir.y * 3 + rnd(-.4, 1), vz: dir.z * rnd(1, 6) + rnd(-.6, .6), g: 6, drag: 2, life: rnd(.3, .7), s0: .014, s1: .010, k: 1, r: .20, gr: .025, b: .02 }); }
-    if (/^(bois|cornes)$/.test(R.zone)) return; U.uOnde.value.set(P.x, P.y, P.z, 0); this.onde = 0; U.uOndeK.value = k * clamp(a.H, .6, 1.2);
+    const G = this.G, P = this.P, n = R.norm, k = .6 + .5 * G.cal.p, L = /boar|buffle|elephant|wart/.test(a.S.kind) ? .13 : .40, poil = (Q, v, N) => { for (let i = 0; i < N; i++) G.fx.add({ x: Q.x + rnd(-.03, .03), y: Q.y + rnd(-.03, .03), z: Q.z + rnd(-.03, .03), vx: v.x * rnd(.6, 4) * k + rnd(-.9, .9), vy: v.y * rnd(.6, 4) * k + rnd(-.3, 1.3), vz: v.z * rnd(.6, 4) * k + rnd(-.9, .9), g: 2.2, drag: 3.2, life: rnd(.5, 1.3), s0: .012, s1: .016, k: 1, r: L, gr: L * .66, b: L * .42, vr: rnd(-9, 9) }); for (let i = 0; i < 7; i++) G.fx.add({ x: Q.x, y: Q.y, z: Q.z, vx: v.x * rnd(.4, 2.6) + rnd(-.3, .3), vy: v.y * rnd(.4, 2.6) + rnd(-.1, .5), vz: v.z * rnd(.4, 2.6) + rnd(-.3, .3), drag: 3.5, life: rnd(.35, .8), s0: .03, s1: rnd(.16, .34), r: .62, gr: .50, b: .42, a: .26 }); };
+    poil(P, n, 34); if (R.sort && !/^(bois|cornes|casque|defense)$/.test(R.zone)) { const S = P.clone().addScaledVector(dir, R.prof); poil(S, dir, 26); for (let i = 0; i < 10; i++) G.fx.add({ x: S.x, y: S.y, z: S.z, vx: dir.x * rnd(1, 6) + rnd(-.6, .6), vy: dir.y * 3 + rnd(-.4, 1), vz: dir.z * rnd(1, 6) + rnd(-.6, .6), g: 6, drag: 2, life: rnd(.3, .7), s0: .014, s1: .010, k: 1, r: .20, gr: .025, b: .02 }); }
+    if (/^(bois|cornes|casque|defense)$/.test(R.zone)) return; U.uOnde.value.set(P.x, P.y, P.z, 0); this.onde = 0; U.uOndeK.value = k * clamp(a.H, .6, 1.2);
     // petite marque sombre, attachée à la peau
     const m = new THREE.Mesh(this.gm ||= new THREE.PlaneGeometry(1, 1), this.mm ||= new THREE.ShaderMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6, vertexShader: 'varying vec2 u;void main(){u=uv-.5;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: 'varying vec2 u;void main(){float a=atan(u.y,u.x),d=length(u)*2.;float e=.62+.16*sin(a*3.+1.)+.10*sin(a*7.);float k=smoothstep(e,e*.45,d);vec3 c=mix(vec3(.16,.018,.012),vec3(.012,.004,.003),smoothstep(.34,.16,d));gl_FragColor=vec4(c,k*.92);}' })), b = a.c.bones[R.os];
     m.scale.setScalar(.055 / a.c.scale); b.updateWorldMatrix(true, false); const w = P.clone().addScaledVector(n, .012); m.position.copy(b.worldToLocal(w.clone())); const q = b.getWorldQuaternion(new THREE.Quaternion()).invert(); m.quaternion.copy(q.multiply(new THREE.Quaternion().setFromUnitVectors(new V3(0, 0, 1), n))); m.renderOrder = 3; b.add(m); this.marques.push(m);
   }
   /** les organes s'allument à travers la peau ; ceux que la balle traverse brillent */
   radio(a, R) {
-    this.efface(1); const c = a.c, AA = anatomie(a.S.kind, c.J); this.org = []; for (const q of AA.O) { const on = R.touches.has(q), os = !q.c; if (os && !on && !/^(dorsale|lombaire|cervicales|omoplate|humerus|femur)$/.test(q.id)) continue; let g; if (q.c) { g = new THREE.SphereGeometry(1, 22, 16); g.scale(...q.r); if (q.id === 'coeur') { const P = g.attributes.position; for (let i = 0; i < P.count; i++) { const y = P.getY(i) / q.r[1]; P.setX(i, P.getX(i) * (1 + .28 * y) - .2 * q.r[0] * y); P.setZ(i, P.getZ(i) * (1 + .22 * y)); } g.computeVertexNormals(); } } else { const A = new V3(...q.a), B = new V3(...q.b), D = B.clone().sub(A); g = new THREE.CapsuleGeometry(q.r * .55, D.length(), 5, 12); g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new V3(0, 1, 0), D.normalize())); g.translate(...A.add(B).multiplyScalar(.5).toArray()); }
+    this.efface(1); const c = a.c, AA = anatomie(a.S.kind, c.J, c); this.org = []; for (const q of AA.O) { const on = R.touches.has(q), os = !q.c; if (os && !on && !/^(dorsale|lombaire|cervicales|omoplate|humerus|femur)$/.test(q.id)) continue; let g; if (q.c) { g = new THREE.SphereGeometry(1, 22, 16); g.scale(...q.r); if (q.id === 'coeur') { const P = g.attributes.position; for (let i = 0; i < P.count; i++) { const y = P.getY(i) / q.r[1]; P.setX(i, P.getX(i) * (1 + .28 * y) - .2 * q.r[0] * y); P.setZ(i, P.getZ(i) * (1 + .22 * y)); } g.computeVertexNormals(); } } else { const A = new V3(...q.a), B = new V3(...q.b), D = B.clone().sub(A); g = new THREE.CapsuleGeometry(q.r * .55, D.length(), 5, 12); g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new V3(0, 1, 0), D.normalize())); g.translate(...A.add(B).multiplyScalar(.5).toArray()); }
       const m = new THREE.Mesh(g, this.mx(q.col, on ? 1 : 0)), p = c.pos[q.os]; m.position.set((q.c?.[0] || 0) - p[0], (q.c?.[1] || 0) - p[1], (q.c?.[2] || 0) - p[2]); m.renderOrder = on ? (q.id === 'coeur' ? 33 : 32) : 30; m.frustumCulled = false; c.bones[q.os].add(m); this.org.push(m); }
     const t = new THREE.Mesh(new THREE.CylinderGeometry(.0055, .0055, 1, 8).rotateX(Math.PI / 2).translate(0, 0, .5), new THREE.MeshBasicMaterial({ color: new THREE.Color(1.7, 1.15, .42), transparent: true, depthTest: false, fog: false })); t.position.copy(this.P); t.lookAt(this.P.clone().add(R.dir)); t.renderOrder = 34; t.scale.set(1, 1, .001); this.G.eng.scene.add(t); this.tr = t; this.trL = Math.max(.08, R.prof + (R.sort ? .35 : 0));
   }
@@ -244,7 +254,7 @@ export class Juste {
   /** ce que la fiche écrit : l'endroit exact, ce que la balle a traversé, et l'écart au cœur */
   carte(a, R, Z, d) {
     const cm = (v) => `${Math.max(1, Math.round(Math.abs(v)))} cm`, L = R.L.filter((i) => DANS[i] && !/^(avantbras|canonav|jambe|jarret|sabot)$/.test(i)).sort((x, y) => RANG.indexOf(x) - RANG.indexOf(y)).slice(0, 3).map((i) => DANS[i]); let s = ''; if (L.length > 1 || (R.zone === 'plongeon' && L.length)) s = `A traversé ${L.slice(0, -1).join(', ')}${L.length > 1 ? ' et ' : ''}${L[L.length - 1]}`; else if (!/^(coeur|plongeon)$/.test(R.zone)) { const h = Math.abs(R.dx) > 2.5 ? `${cm(R.dx)} plus en ${R.dx > 0 ? 'avant' : 'arrière'}` : '', v = Math.abs(R.dy) > 2.5 ? `${cm(R.dy)} plus ${R.dy > 0 ? 'haut' : 'bas'}` : ''; if (Math.hypot(R.dx, R.dy) < 130 && (h || v)) s = `Le cœur était ${[h, v].filter(Boolean).join(', ')}`; }
-    const AA = anatomie(a.S.kind, a.c.J); this.fiche = { key: a.key, titre: `${Z.n}${/^(omoplate|humerus|poumon|oreille|avantbras|canonav|jambe|jarret|sabot|cuissot|epaule|femur)$/.test(R.zone) ? (R.cote === 'G' ? ', côté gauche' : ', côté droit') : ''}`, sous: s, dit: a.acheve ? 'Cette fois, il ne se relèvera pas.' : Z.dit, q: a.acheve ? 1 : Z.q, flip: this.versG(a), box: a.S.kind === 'boar' ? [-.78, 1.0, -.02, 1.08] : a.S.kind === 'stag' ? [-.85, 1.15, -.02, 1.95] : a.S.kind === 'roe' ? [-.44, .60, -.02, 1.14] : [-.82, 1.05, -.02, 1.62], x: R.r.x, y: R.r.y, x2: R.so.x, y2: R.so.y, O: AA.O.filter((q) => q.c || /^(dorsale|lombaire|cervicales|omoplate|humerus|femur|bassin)$/.test(q.id)).filter((q) => (q.c ? q.c[2] : q.a[2]) > -.01 || q.id === 'foie').map((q) => ({ id: q.id, c: q.c, r: q.r, a: q.a, b: q.b, on: R.touches.has(q) || (q.id === 'poumonG' && R.L.some((i) => i.startsWith('poumon'))) || R.L.includes(q.id), col: '#' + q.col.toString(16).padStart(6, '0') })) }; this.fi = 1; this.montre = this.G.kc ? 0 : 1; if (this.montre) { this.G.ui.fiche(this.fiche); this.fiT = 5; }
+    const AA = anatomie(a.S.kind, a.c.J, a.c); this.fiche = { key: a.key, titre: `${Z.n}${/^(omoplate|humerus|poumon|oreille|avantbras|canonav|jambe|jarret|sabot|cuissot|epaule|femur)$/.test(R.zone) ? (R.cote === 'G' ? ', côté gauche' : ', côté droit') : ''}`, sous: s, dit: a.acheve ? 'Cette fois, il ne se relèvera pas.' : this.dits?.[a.S.kind]?.[R.zone] || Z.dit, q: a.acheve ? 1 : Z.q, flip: this.versG(a), box: KJ[a.S.kind].box, x: R.r.x, y: R.r.y, x2: R.so.x, y2: R.so.y, O: AA.O.filter((q) => q.c || /^(dorsale|lombaire|cervicales|omoplate|humerus|femur|bassin)$/.test(q.id)).filter((q) => (q.c ? q.c[2] : q.a[2]) > -.01 || q.id === 'foie').map((q) => ({ id: q.id, c: q.c, r: q.r, a: q.a, b: q.b, on: R.touches.has(q) || (q.id === 'poumonG' && R.L.some((i) => i.startsWith('poumon'))) || R.L.includes(q.id), col: '#' + q.col.toString(16).padStart(6, '0') })) }; this.fi = 1; this.montre = this.G.kc ? 0 : 1; if (this.montre) { this.G.ui.fiche(this.fiche); this.fiT = 5; }
   }
   /** l'animal regarde-t-il vers la gauche, vu du poste ? la fiche se tourne pareil */
   versG(a) { const P = a.c.root.position, o = this.G.poste; return Math.cos(a.cv) * -(P.z - o.z) - Math.sin(a.cv) * (P.x - o.x) < 0; }
@@ -293,6 +303,6 @@ export class Juste {
   temps() { return `${Math.max(1, this.n)} sur ${this.tot}`; }
   jauge() { const a = this.a; if (!a || a.state !== 'run') return ['On attend le suivant', 0]; return a.r ? [a.mortel ? 'Touché' : 'Blessé, doublez', clamp(1 - a.rt / (this.patience || 34)), a.mortel ? '' : 'ch'] : a.e === 'broute' || a.e === 'pas' ? ['Calme', 1] : a.e === 'part' ? ['Il s’en va', .1, 'ch'] : ['Inquiet', 1 - a.peur * .33, a.peur > 1 ? 'ch' : '']; }
   detail() { return `${this.nets} ${this.nets > 1 ? 'balles nettes' : 'balle nette'}`; }
-  fini() { return [this.nets === this.tot ? 'Huit balles, huit animaux !' : `${this.pris} sur ${this.tot}`, `${this.nets} d’une seule balle bien placée`]; }
+  fini() { return [this.nets === this.tot ? `${this.tot} balles, ${this.tot} animaux !` : `${this.pris} sur ${this.tot}`, `${this.nets} d’une seule balle bien placée`]; }
   sortie() { const G = this.G; this.efface(); U.uOnde.value.w = 99; G.ui.fiche?.(null); G.wake.scale.set(1, 1, 1); G.cam.near = .06; G.cam.updateProjectionMatrix(); this.gm?.dispose(); this.mm?.dispose(); }
 }

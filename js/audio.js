@@ -14,6 +14,8 @@ const TIR = {
   p20: { claque: 2100, sec: .66, souffle: 3100, corps: 164, gras: 1.25, long: .72, lourd: 0, salle: .9, vol: .88, echo: [[.33, .38, 1200, .7]] },
   p28: { claque: 2600, sec: .74, souffle: 3700, corps: 186, gras: 1.05, long: .6, lourd: 0, salle: .8, vol: .82, echo: [[.32, .30, 1400, .6]] },
   p410: { claque: 3300, sec: .85, souffle: 4600, corps: 220, gras: .8, long: .45, lourd: 0, salle: .65, vol: .72, echo: [[.30, .22, 1700, .45]] },
+  c470: { claque: 1900, sec: .8, souffle: 2400, corps: 84, gras: 2.5, long: 1.7, lourd: 1, salle: 1.5, vol: 1.02, echo: [[.38, .85, 800, 1.6], [.95, .6, 560, 2.0], [1.7, .4, 400, 2.4]] },
+  c600: { claque: 1500, sec: .8, souffle: 2000, corps: 72, gras: 2.8, long: 2.0, lourd: 1, salle: 1.7, vol: 1.05, echo: [[.38, .95, 700, 1.9], [1.0, .75, 480, 2.3], [1.8, .5, 340, 2.7], [2.8, .3, 260, 3]] },
   c375: { claque: 2700, sec: 1.05, souffle: 3000, corps: 96, gras: 2.3, long: 1.6, lourd: 1, salle: 1.7, vol: 1.0, echo: [[.36, .85, 1000, 1.5], [.85, .65, 700, 1.8], [1.5, .45, 480, 2.2], [2.4, .25, 340, 2.6]] },
 };
 export const audio = {

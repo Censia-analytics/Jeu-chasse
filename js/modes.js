@@ -23,16 +23,16 @@ const courbe = (P) => { const c = new THREE.CatmullRomCurve3(P.map(([x, z]) => n
 export const MOD0 = { ricochet: 0, infini: 0, taille: 1, fauche: 0, lent: 1, coeur: 1, perce: 0, cadence: 1, pts: 1, belle: 1, glisse: 0, aimant: 0 };
 
 /** Un sanglier qui roule fauche ceux qu'il rencontre. */
-function faucher(G, corps, R, dt) {
+export function faucher(G, corps, R, dt) {
   const ch = corps.c.chute; if (!ch || corps.state !== 'dead') return []; corps.roule = (corps.roule || 0) + dt; const v = Math.hypot(ch.V.x, ch.V.z), L = []; if (corps.roule > 2.4 || (v < .8 && corps.roule > .5)) return L;
   const P = corps.c.root.position; for (const a of G.animals) if (vivant(a) && !a.doomed && a !== corps && a.s > 0) { const Q = a.c.root.position; if (Math.min(Math.hypot(Q.x - ch.X.x, Q.z - ch.X.z), Math.hypot(Q.x - P.x, Q.z - P.z)) < R * (a.S.scale + corps.S.scale) * .5) L.push(a); }
   return L;
 }
-function renverser(G, a, corps, dur = 1) {
+export function renverser(G, a, corps, dur = 1) {
   const V = corps.c.chute.V, d = new V3(V.x, 0, V.z); if (d.lengthSq() < .01) d.copy(a.vel).setY(0); a.hitDir = d.normalize(); a.power = .9 + .25 * dur; a.qual = 1; a.fear = 1; a.v = Math.max(a.v, 4.5); a.fell(pick(['culbute', 'roule', 'vrille', 'culbute']), 'epaule');
   const [az, dd] = G.rel(a.c.root.position); audio.smack(az, dd, 'corps', 1, .8); G.shake = Math.max(G.shake, .55); G.fx.burst(a.c.root.position, G.snow ? 'snow' : 'dirt', 12); return Math.round(dd);
 }
-const noter = (G, a, d, pts, n) => G.log.push({ key: a.key, nom: a.S.nom, zone: 'domino', d, pts, kind: a.S.kind, n, belle: false });
+export const noter = (G, a, d, pts, n) => G.log.push({ key: a.key, nom: a.S.nom, zone: 'domino', d, pts, kind: a.S.kind, n, belle: false });
 
 // ------------------------------------------------------------ La Partie folle
 const I = (d) => `<svg viewBox="0 0 24 24">${d}</svg>`;
@@ -101,7 +101,7 @@ export class Domino {
 // ------------------------------------------------------------ La Poursuite
 const PIST = (() => { const P = []; for (let i = 0; i < 28; i++) { const a = -i / 28 * TAU + Math.PI / 2, c = Math.cos(a), s = Math.sin(a), f = (v) => Math.sign(v) * Math.pow(Math.abs(v), .55); P.push(new V3(f(c) * 50, 0, -45 + f(s) * 35)); } const c = new THREE.CatmullRomCurve3(P, true, 'centripetal'); c.arcLengthDivisions = 500; return c; })(); let PL = 0;
 /** la piste sans fin, tour après tour */
-const piste = { getLength: () => 1e5, getPointAt: (u) => PIST.getPointAt(((u * 1e5 % PL) + PL) % PL / PL), getTangentAt: (u) => PIST.getTangentAt(((u * 1e5 % PL) + PL) % PL / PL) };
+export const piste = { getLength: () => 1e5, getPointAt: (u) => PIST.getPointAt(((u * 1e5 % PL) + PL) % PL / PL), getTangentAt: (u) => PIST.getTangentAt(((u * 1e5 % PL) + PL) % PL / PL) };
 function pickup(bois) {
   const g = new THREE.Group(), peint = new THREE.MeshStandardMaterial({ color: 0x4f5d3a, roughness: .42, metalness: .35 }), fonc = new THREE.MeshStandardMaterial({ color: 0x23261f, roughness: .8 }), noir = new THREE.MeshStandardMaterial({ color: 0x111210, roughness: .9 }), rouge = new THREE.MeshStandardMaterial({ color: 0x7a1208, emissive: 0xff2a10, emissiveIntensity: .5 }), acier = new THREE.MeshStandardMaterial({ color: 0x9a9c96, roughness: .35, metalness: .9 });
   const b = (w, h, l, m, x, y, z, rx = 0) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, l), m); o.position.set(x, y, z); o.rotation.x = rx; o.castShadow = o.receiveShadow = true; g.add(o); return o; };
@@ -119,7 +119,7 @@ function pickup(bois) {
 export class Poursuite {
   constructor(G) { this.G = G; this.s = 0; this.att = .5; this.chocs = 0; this.elan = new V3(); this.bosse = 0; this.vb = 0; }
   debut() {
-    const G = this.G; PL = PIST.getLength(); this.vt = { facile: 6, normal: 7.2, difficile: 8.6 }[G.level] || 6; this.duree = 90; G.hunt.duree = 1e9; G.tour = true; G.limite = 2.2; G.bas = -.7; G.pitch = -.15; this.car = pickup(G.world.woodM); G.eng.scene.add(this.car); G.extra.push(this.car); const d = this.chien = new Creature('hound', { scale: 1.05 }); d.root.position.set(.52, .94, -1.25); d.root.rotation.y = 1.25; this.car.add(d.root); this.roule(0);
+    const G = this.G; PL = PIST.getLength(); this.vt = { facile: 6, normal: 7.2, difficile: 8.6 }[G.level] || 6; this.duree = 90; G.hunt.duree = 1e9; G.tour = true; G.limite = 2.2; G.bas = -.7; G.pitch = -.15; this.car = pickup(G.world.woodM); G.eng.scene.add(this.car); G.extra.push(this.car); if (!this.seul) { const d = this.chien = new Creature('hound', { scale: 1.05 }); d.root.position.set(.52, .94, -1.25); d.root.rotation.y = 1.25; this.car.add(d.root); } this.roule(0);
   }
   roule(dt) {
     const G = this.G; this.s += this.vt * dt; const u = this.s / 1e5, p = piste.getPointAt(u), t = piste.getTangentAt(u), cap = Math.atan2(t.x, t.z), c0 = this.cap0 ?? cap; this.cap0 = cap;
@@ -131,12 +131,12 @@ export class Poursuite {
     if (dt > 0) { this.pou = (this.pou || 0) - dt; if (this.pou < 0) { this.pou = .06; for (const k of [-.9, .9]) { const q = new V3(k, .15, -1.3).applyMatrix4(this.car.matrixWorld); G.fx.add({ x: q.x, y: q.y, z: q.z, vx: -t.x * 1.2 + rnd(-.5, .5), vy: rnd(.4, 1), vz: -t.z * 1.2 + rnd(-.5, .5), drag: 1.5, life: rnd(.8, 1.5), s0: .25, s1: 1.4, r: .62, gr: .50, b: .36, a: .12 }); if (Math.random() < .5) G.fx.add({ x: q.x, y: q.y, z: q.z, vx: -t.x * rnd(1, 4), vy: rnd(1, 3.5), vz: -t.z * rnd(1, 4), g: 9, drag: .4, life: .7, s0: .05, s1: .04, k: 1, r: .34, gr: .24, b: .13, vr: 8 }); } } }
   }
   lache() {
-    const G = this.G, tour = this.s / PL, n = 2 + (Math.random() * (2 + Math.min(3, tour * 1.6)) | 0), cote = Math.random() < .62 ? 1 : -1, g = Array.from({ length: n }, (_, i) => (i === 0 && tour > .5 && Math.random() < .6 ? 'solitaire' : 'sanglier')), ap = cote * rnd(7, 15);
+    if (this.troupe) return this.troupe(this.s / PL); const G = this.G, tour = this.s / PL, n = 2 + (Math.random() * (2 + Math.min(3, tour * 1.6)) | 0), cote = Math.random() < .62 ? 1 : -1, g = Array.from({ length: n }, (_, i) => (i === 0 && tour > .5 && Math.random() < .6 ? 'solitaire' : 'sanglier')), ap = cote * rnd(7, 15);
     const L = G.spawn({ g, chemin: piste, bande: this.dit ? 'x' : 'Ils vous suivent !', muet: this.dit, sous: 'Le pick-up ne ralentit pas', lat: cote * rnd(16, 26), ecart: rnd(2.4, 3.4) }); this.dit = 1;
     L.forEach((a, i) => { a.s = this.s - 40 - i * rnd(2, 3.6); a.latM = 90; a.lat = cote * rnd(18, 28); a.file = 1; a.px = { but: rnd(-17, 2) - i * 1.4, lat: ap + rnd(-2.5, 2.5) + cote * i * .4, t: rnd(9, 15) - Math.min(4, tour), ph: 0, cote }; if (a.key === 'solitaire' && Math.random() < .75) a.px.charge = 1; a.v = a.base = this.vt * 1.3; });
   }
   tick(dt) {
-    const G = this.G; this.roule(dt); this.chien.look = Math.sin(G.time * .8) * .6; this.chien.update(dt, 0); const V = G.animals.filter(vivant); for (const a of V) {
+    const G = this.G; this.roule(dt); if (this.chien) { this.chien.look = Math.sin(G.time * .8) * .6; this.chien.update(dt, 0); } const V = G.animals.filter(vivant); for (const a of V) {
       const q = a.px; if (!q) continue; const e = a.s - this.s; q.t -= dt; let b, l = q.lat;
       if (q.ph === 0) { b = this.vt + clamp((q.but - e) * .35, -2, this.vt * .55); if (Math.abs(q.but - e) < 3) q.ph = 1; }
       else if (q.ph === 1) { b = this.vt + clamp((q.but + Math.sin(G.time * .7 + a.i) * 2.5 - e) * .4, -2, 2.4); l += Math.sin(G.time * .5 + a.i * 2) * 1.6; if (q.t < 0) { q.ph = q.charge && !a.wound ? 2 : 3; if (q.ph === 2) { q.t = 7; G.ui.toast('Il charge le pick-up !', 'warn'); } } }
@@ -233,7 +233,7 @@ export class Monstre {
 
 // ------------------------------------------------------------ Sauve le maïs
 /** Un sanglier conduit pas à pas : le mode lui donne un but, il y va. */
-class Guide {
+export class Guide {
   constructor(x, z) { this.p = new V3(x, 0, z); this.t = new V3(0, 0, 1); this.bx = x; this.bz = z; this.v = 0; }
   getLength() { return 1e6; } getPointAt() { return this.p; } getTangentAt() { return this.t; }
   va(x, z) { this.bx = x; this.bz = z; }

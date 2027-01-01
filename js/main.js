@@ -5,14 +5,18 @@ import { World, QUAL, MOODS, loadTextures, EYE } from './world.js';
 import { Game } from './game.js';
 import { Creature, ajouter } from './creatures.js';
 import { setEnv } from './people.js';
-import { HUNTERS, HUNTS, QN, SPECIES, LEVELS, RIFLES, CALIBRES, OPTIQUES, ARME0, LEGENDES, ZONES, FUSILS, PLOMBS } from './data-game.js';
+import { HUNTERS, HUNTS, QN, SPECIES, LEVELS, RIFLES, CALIBRES, OPTIQUES, ARME0, LEGENDES, ZONES, FUSILS, PLOMBS, AFRI } from './data-game.js';
 import { audio } from './audio.js';
 import { Progres, GRADES, FINIS } from './progres.js';
 import { BONUS } from './modes.js';
+import './afrique.js';
 import { silhouette } from './oiseaux.js';
-import { VIGNETTES } from './vignettes.js';
+import { VIGNETTES as VIG0 } from './vignettes.js';
+import { VIGNETTES_AF } from './vignettes-afrique.js';
+import { PICTOS } from './pictos.js';
 import * as scores from './scores.js';
 
+const VIGNETTES = { ...VIG0, ...VIGNETTES_AF };
 const $ = (i) => document.getElementById(i), wait = (ms) => new Promise((r) => setTimeout(r, ms)), D = Math.PI / 180;
 const store = { get(k, d) { try { return JSON.parse(localStorage.getItem('battue.' + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('battue.' + k, JSON.stringify(v)); } catch { /* stockage indisponible */ } } };
 if (store.get('h', null) !== null) store.set('vuh', store.get('vuh', 1)); const prog = new Progres(store);
@@ -32,39 +36,48 @@ const brac = (o) => Object.entries(o).map(([k, n]) => `<span data-q="${k}" class
 const medal = (h, s) => (s >= h.or ? 'or' : s >= h.argent ? 'argent' : s >= h.bronze ? 'bronze' : ''); const MN = { or: 'Médaille d’or', argent: 'Médaille d’argent', bronze: 'Médaille de bronze' };
 const nf = (n) => n.toLocaleString('fr-FR').replace(/\s/g, '\u202f'); const lieuDe = (h) => h.lieu || 'sologne';
 // ordre du menu : les modes d'abord, puis les battues. Les battues marquées « cache » restent en réserve dans data-game.js.
-const RANG = ['sniper', 'hardes', 'etang', 'passee', 'perdreaux', 'faisans', 'palombes', 'juste', 'galop', 'ruee', 'folie', 'chrono', 'domino', 'siege', 'poursuite', 'monstre', 'mais', 'ferme', 'noires', 'plaine', 'saut', 'lune', 'jabalies'], ORD = RANG.map((id) => HUNTS.findIndex((h) => h.id === id && !h.cache)).filter((k) => k >= 0), estJeu = (h) => !!(h.jeu || h.ruee), famDe = (h) => h.fam || 'noir', dansFam = (f) => ORD.filter((k) => famDe(HUNTS[k]) === f);
-let fam = 'noir'; const FAMS = { noir: 'Grand gibier', montagne: 'Montagne', plume: 'Petit gibier' };
+const RANG = ['sniper', 'hardes', 'etang', 'passee', 'perdreaux', 'faisans', 'palombes', 'juste', 'galop', 'ruee', 'folie', 'chrono', 'domino', 'siege', 'poursuite', 'monstre', 'mais', 'ferme', 'noires', 'plaine', 'saut', 'lune', 'jabalies', 'assaut', 'troupeau', 'safari', 'brousse', 'charge', 'grands', 'point'], ORD = RANG.map((id) => HUNTS.findIndex((h) => h.id === id && !h.cache)).filter((k) => k >= 0), estJeu = (h) => !!(h.jeu || h.ruee), famDe = (h) => h.fam || 'noir', dansFam = (f) => ORD.filter((k) => famDe(HUNTS[k]) === f);
+let fam = 'noir'; const FAMS = { noir: 'Grand gibier', montagne: 'Montagne', plume: 'Petit gibier', afrique: 'Afrique' }, TITRES = { noir: 'Les modes fun', afrique: 'Les modes fun', montagne: 'Au loin, sur le versant', plume: 'Au fusil, visée libre' };
+// fond de la tuile de chaque mode fun : on retrouve un mode à sa couleur et à son dessin
+const TEINTE = { juste: '#2f5a3c', galop: '#8a5a1f', ruee: '#a8401c', folie: '#6a3a78', chrono: '#1f5f6b', domino: '#40566f', siege: '#7a4a2a', poursuite: '#8c6a1c', monstre: '#5a1f24', mais: '#3f6420', ferme: '#4d4a2c', assaut: '#a33a1a', troupeau: '#6b4a24', safari: '#9a6a1a', brousse: '#3d5f3a', charge: '#8a4a30' };
 const barre = (de, a = de) => `<i class="xp"><u style="--a:${de * 100}%;--b:${a * 100}%"></u></i>`;
 const ligneDefi = (d, v, cl = '') => `<li class="${v >= d.n ? 'ok' : ''} ${cl}"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M7.500 12.500l3 3 6-7"/></svg><span>${d.t}</span>${d.n > 1 ? `<b>${v}/${d.n}</b>` : ''}</li>`;
 function drawGrade() { const i = prog.grade(); $('gnom').textContent = GRADES[i].nom; $('gbar').innerHTML = barre(prog.part()); $('gnum').textContent = i + 1; }
 const ETO = '<svg viewBox="0 0 24 24"><path d="M12 3l2.700 5.900 6.300.7-4.700 4.300 1.300 6.300L12 17l-5.600 3.200 1.300-6.300L3 9.600l6.300-.7z"/></svg>';
-/** Le menu : une image par mode, ce qu'on y fait, et son record. */
+/** Le menu : une tuile au dessin reconnaissable par mode fun, une image par battue classique, et le record de chacun. */
+const tuile = (id) => `style="--t:${TEINTE[id]}"`, recTx = (h, b, ouv, gr) => (ouv ? (b ? ETO + nf(b) : 'À découvrir') : CAD + `Grade ${gr + 1}`);
 function drawHub() {
   const best = store.get('best', {}); drawGrade();
-  const carte = (k) => { const h = HUNTS[k], b = best[h.id], m = b ? medal(h, b) : '', ouv = prog.ouvert('battue', h.id), gr = prog.gradeDe('battue', h.id); return `<button class="mode ${k === dansFam(fam)[0] ? 'gd' : ''} ${ouv ? '' : 'f'}" data-k="${k}"><img alt="" src="${VIGNETTES[h.id] || ''}"><span class="rec ${m ? 'm-' + m : ''}">${ouv ? (b ? ETO + nf(b) : 'À découvrir') : CAD + `Grade ${gr + 1}`}</span><span class="tx"><b>${h.nom}</b><small>${h.sous}</small></span></button>`; };
-  const L = dansFam(fam), vus = store.get('fams', {}); if (!vus[fam] && fam !== 'noir') { vus[fam] = 1; store.set('fams', vus); }
-  $('fam').innerHTML = Object.entries(FAMS).map(([k, n]) => `<button data-f="${k}" class="${k === fam ? 'x' : ''}" aria-pressed="${k === fam}">${n}${k !== 'noir' && !vus[k] ? '<i></i>' : ''}</button>`).join('');
-  { const nm = L.filter((k) => medal(HUNTS[k], best[HUNTS[k].id] || 0)).length; $('hubj').previousElementSibling.innerHTML = `${fam === 'noir' ? 'Les modes' : fam === 'montagne' ? 'Au loin, sur le versant' : 'Au fusil, visée libre'}<small>${nm} médaille${nm > 1 ? 's' : ''} sur ${L.length}</small>`; }
-  $('hubj').innerHTML = L.filter((k) => estJeu(HUNTS[k])).map(carte).join(''); $('hubb').innerHTML = L.filter((k) => !estJeu(HUNTS[k])).map(carte).join(''); $('hubb').hidden = $('hubb').previousElementSibling.hidden = !$('hubb').children.length;
-  $('hubd').innerHTML = prog.actifs(fam).map((d) => ligneDefi(d, prog.avance(d))).join('');
+  const etat = (k) => { const h = HUNTS[k], b = best[h.id]; return { h, b, m: b ? medal(h, b) : '', ouv: prog.ouvert('battue', h.id), gr: prog.gradeDe('battue', h.id) }; };
+  const carte = (k, i) => { const { h, b, m, ouv, gr } = etat(k); return `<button class="mode ${i === 0 && estJeu(h) ? 'gd' : ''} ${ouv ? '' : 'f'}" data-k="${k}"><img alt="" src="${VIGNETTES[h.id] || ''}"><span class="rec ${m ? 'm-' + m : ''}">${recTx(h, b, ouv, gr)}</span><span class="tx"><b>${h.nom}</b><small>${h.sous}</small></span></button>`; };
+  const fun = (k) => { const { h, b, m } = etat(k); return `<button class="mode fun" data-k="${k}" ${tuile(h.id)}><img alt="" src="${PICTOS[h.id]}"><b>${h.nom}</b><span class="rec ${m ? 'm-' + m : ''}">${b ? ETO + nf(b) : 'À jouer'}</span></button>`; };
+  const L = dansFam(fam), F = L.filter((k) => PICTOS[HUNTS[k].id]), I = L.filter((k) => !PICTOS[HUNTS[k].id]), vus = store.get('fams', {}); if (!vus[fam] && fam !== 'noir') { vus[fam] = 1; store.set('fams', vus); }
+  $('fam').innerHTML = Object.entries(FAMS).map(([k, n]) => `<button data-f="${k}" class="${k === fam ? 'x' : ''}" aria-pressed="${k === fam}"><img alt="" src="${PICTOS['t_' + k]}">${n}${k !== 'noir' && !vus[k] ? '<i></i>' : ''}</button>`).join('');
+  const nm = L.filter((k) => medal(HUNTS[k], best[HUNTS[k].id] || 0)).length, h1 = $('hubj').previousElementSibling, h2 = $('hubb').previousElementSibling, comp = `<small>${nm} médaille${nm > 1 ? 's' : ''} sur ${L.length}</small>`;
+  h1.hidden = $('hubj').hidden = !F.length; h2.hidden = $('hubb').hidden = !I.length; h1.innerHTML = TITRES[fam] + comp; h2.innerHTML = F.length ? 'Les battues classiques' : TITRES[fam] + comp;
+  $('hubj').innerHTML = F.map(fun).join(''); $('hubb').innerHTML = I.map(carte).join('');
+  $('hubd').innerHTML = prog.actifs(fam).map((d) => ligneDefi(d, prog.avance(d))).join(''); $('hubd').previousElementSibling.hidden = !$('hubd').children.length;
+  $('ncha').textContent = HUNTERS[keys[hi]].nom;
 }
 const PICT = { but: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><path d="M12 1v5M12 18v5M1 12h5M18 12h5"/>', fin: '<path d="M7 3h10M7 21h10M8 3c0 5 8 5 8 9s-8 4-8 9M16 3c0 5-8 5-8 9s8 4 8 9"/>', truc: '<path d="M9 18h6M10 21h4M12 3a6 6 0 00-3.500 10.900V16h7v-2.100A6 6 0 0012 3z"/>' };
 /** La fiche d'un mode : la règle en trois lignes, le record, l'équipement. */
 function drawHunt() {
   const h = HUNTS[mi], best = store.get('best', {}), b = best[h.id], m = b ? medal(h, b) : '', gr = prog.gradeDe('battue', h.id), ferme = !prog.ouvert('battue', h.id);
-  $('mnom').textContent = h.nom; $('msou').textContent = h.sous; $('mreg').innerHTML = ['but', 'fin', 'truc'].filter((k) => h[k]).map((k) => `<li class="${k}"><svg viewBox="0 0 24 24">${PICT[k]}</svg><span>${h[k]}</span></li>`).join('');
+  $('mpic').hidden = !PICTOS[h.id]; if (PICTOS[h.id]) { $('mpic').style.setProperty('--t', TEINTE[h.id]); $('mpic').innerHTML = `<img alt="" src="${PICTOS[h.id]}">`; } $('mnom').textContent = h.nom; $('msou').textContent = h.sous; $('mreg').innerHTML = ['but', 'fin', 'truc'].filter((k) => h[k]).map((k) => `<li class="${k}"><svg viewBox="0 0 24 24">${PICT[k]}</svg><span>${h[k].replace(/ ([:;!?])/g, '\u00a0$1')}</span></li>`).join('');
   $('mbest').innerHTML = `<span class="pal">${[['bronze', h.bronze], ['argent', h.argent], ['or', h.or]].map(([k, n]) => `<i class="${b >= n ? 'x' : ''} p-${k}" aria-label="${MN[k]}">${ETO}<small>${nf(n)}</small></i>`).join('')}</span>${b ? `<span>Record <b class="m-${m}">${nf(b)}</b></span>` : ''}`;
   $('msc').hidden = innerHeight < 740 || innerWidth > innerHeight; if (!$('msc').hidden) scores.carte($('msc'), h.id, 2);
   $('md').innerHTML = dansFam(famDe(h)).map((k) => { const q = HUNTS[k], s = best[q.id] ? medal(q, best[q.id]) : ''; return `<i class="${k === mi ? 'x' : ''} ${s ? 'p-' + s : ''} ${prog.ouvert('battue', q.id) ? '' : 'f'}"></i>`; }).join('');
   $('mgo').textContent = ferme ? `Au grade ${gr + 1}, ${GRADES[gr].nom}` : h.go || (h.lieu ? 'Gagner le poste' : 'Monter au mirador'); $('mgo').disabled = ferme;
-  const a = arme(); $('kch').querySelector('b').textContent = HUNTERS[keys[hi]].nom; $('kar').querySelector('small').textContent = h.plomb ? 'Fusil' : 'Carabine'; $('kar').querySelector('b').textContent = h.plomb ? FUSILS[a.f].nom : RIFLES[a.r].nom; drawNiv();
+  const a = arme(); $('kch').querySelector('b').textContent = HUNTERS[keys[hi]].nom; const im = h.arme; $('kar').disabled = !!im; $('kar').querySelector('small').textContent = im ? 'Arme du mode' : h.plomb ? 'Fusil' : 'Carabine'; $('kar').querySelector('b').textContent = im ? (AFRI[im.c] || CALIBRES[im.c]).nom : h.plomb ? FUSILS[a.f].nom : RIFLES[a.r].nom; drawNiv();
 }
 const toTab = () => { $('tabn').textContent = HUNTS[mi].nom; $('tabs').scrollTop = 0; scores.complet($('tabs'), HUNTS[mi].id); show('tab'); };
 let niv = store.get('niv', 'facile'); if (!LEVELS[niv]) niv = 'facile';
-const drawNiv = () => { game.level = niv; $('kni').querySelector('b').textContent = LEVELS[niv].nom; };
-$('kni').onclick = () => { const L = Object.keys(LEVELS); niv = L[(L.indexOf(niv) + 1) % L.length]; store.set('niv', niv); audio.tick(); drawNiv(); };
+const drawNiv = () => { game.level = niv; $('kni').innerHTML = Object.entries(LEVELS).map(([k, l]) => `<button data-n="${k}" class="${k === niv ? 'x' : ''}" aria-pressed="${k === niv}">${l.nom}</button>`).join(''); };
+$('kni').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; niv = b.dataset.n; store.set('niv', niv); audio.tick(); drawNiv(); };
 const toTitle = () => fade(() => { game.title(); show('title'); audio.theme(); });
-const toChoose = () => fade(() => { game.choose(); drawHunter(); show('choose'); });
+let deOu = 'hunts'; // d'où l'on vient : la fiche d'un mode ou le menu
+const retour = () => (deOu === 'hub' ? toHub() : toHunts());
+const toChoose = () => fade(() => { deOu = screen === 'hub' ? 'hub' : 'hunts'; game.choose(); drawHunter(); show('choose'); });
 // ---------- armurerie
 const arme = () => ({ ...ARME0[keys[hi]], ...store.get('arme.' + keys[hi], {}) }); let armeK = 'r';
 let plomb = false; const TAB = { r: RIFLES, c: CALIBRES, o: OPTIQUES, f: FUSILS, g: PLOMBS };
@@ -76,7 +89,7 @@ function drawArms() {
 }
 const CAD = '<svg viewBox="0 0 24 24"><rect x="6" y="11" width="12" height="9" rx="2"/><path d="M8.500 11V8a3.500 3.500 0 017 0v3"/></svg>';
 $('arfin').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; const id = b.dataset.f; audio.tick(); if (!prog.ouvert('fin', id)) { const i = prog.gradeDe('fin', id); $('arbio').textContent = `${FINIS[id].nom} : à gagner au grade ${i + 1}, ${GRADES[i].nom}.`; return; } prog.s.fin = id; prog.save(); game.fini = FINIS[id]; drawArms(); $('arbio').textContent = `Finition ${FINIS[id].nom.toLowerCase()}.`; game.showArm(); };
-const toArms = () => fade(() => { plomb = !!HUNTS[mi].plomb; game.arme = arme(); game.plomb = plomb; game.arms(); drawArms(); show('arms'); });
+const toArms = () => fade(() => { deOu = screen === 'hub' ? 'hub' : 'hunts'; plomb = deOu === 'hub' ? fam === 'plume' : !!HUNTS[mi].plomb; game.arme = arme(); game.plomb = plomb; game.arms(); drawArms(); show('arms'); });
 const LEG = [...new Set(Object.values(LEGENDES).flat())];
 const pickLegend = () => { if (HUNTS[mi].jeu) return null; if (/^(noires|lune|jabalies|saut|plaine)$/.test(HUNTS[mi].id)) return Math.random() < .5 ? 'monstre' : null; const LEG = LEGENDES[HUNTS[mi].lieu || 'sologne']; const n = store.get('sansleg', 0), seen = store.get('legendes', {}); if (Math.random() < .3 + n * .25) { store.set('sansleg', 0); const L = LEG.filter((k) => !seen[k]); return (L.length ? L : LEG)[Math.random() * (L.length || LEG.length) | 0]; } store.set('sansleg', n + 1); return null; };
 let afP = null; // les animaux d'Afrique ne sont chargés qu'au besoin
@@ -177,10 +190,10 @@ function drawCarnet() {
   const C = prog.s.carnet, i = prog.grade(), nx = GRADES[i + 1], case_ = (k) => { const c = C[k], ic = icons[iconOf(k)]; return `<li class="${c ? '' : 'no'}">${ic ? `<img alt="" src="${ic}">` : '<em>?</em>'}<b>${c ? SPECIES[k].nom : '?'}</b><small>${c ? `${c.n}${c.d ? ` · ${c.d} m` : ''}` : 'à trouver'}</small></li>`; };
   $('cgr').innerHTML = `<div class="row"><b>Grade ${i + 1}, ${GRADES[i].nom}</b></div>${barre(prog.part())}<p>${nx ? `Encore ${nx.xp - prog.s.xp} points pour « ${nx.nom} ». ${prog.lot(i + 1)}.` : 'Vous êtes au sommet. Respect.'}</p>`;
   $('cdef').innerHTML = Object.keys(FAMS).flatMap((f) => { const L = prog.actifs(f); return L.length ? [`<li class="fa">${FAMS[f]}</li>`, ...L.map((d) => ligneDefi(d, prog.avance(d)))] : []; }).join('') || '<li class="ok"><span>Tous les défis sont réussis.</span></li>'; const tot = Object.values(C).reduce((a, c) => a + c.n, 0); $('ctot').textContent = tot ? `${tot} ${tot > 1 ? 'animaux' : 'animal'} au tableau` : 'La première page attend.';
-  const MONT = ['mouflonne', 'belier', 'chamois', 'bouc', 'cerf', 'biche', 'fantome'].filter((k) => SPECIES[k]), pris = Object.values(FAUNE).flat().concat(LEG).filter((k) => !NOIRS.includes(k) && !MONT.includes(k) && !FAUNE.plume.includes(k) && prog.s.carnet[k]); // les prises des battues en réserve restent au carnet
-  $('cfa').innerHTML = `<h3>Les bêtes noires</h3><ul class="faune">${NOIRS.map(case_).join('')}</ul><h3>La montagne</h3><ul class="faune">${MONT.map(case_).join('')}</ul><h3>Le petit gibier</h3><ul class="faune">${FAUNE.plume.map(case_).join('')}</ul>` + (pris.length ? `<h3>Autres prises</h3><ul class="faune">${pris.map(case_).join('')}</ul>` : '');
+  const AFR = [...FAUNE.savane, ...LEGENDES.savane].filter((k) => SPECIES[k]), MONT = ['mouflonne', 'belier', 'chamois', 'bouc', 'cerf', 'biche', 'fantome'].filter((k) => SPECIES[k]), pris = Object.values(FAUNE).flat().concat(LEG).filter((k) => !NOIRS.includes(k) && !MONT.includes(k) && !FAUNE.plume.includes(k) && !AFR.includes(k) && prog.s.carnet[k]); // les prises des battues en réserve restent au carnet
+  $('cfa').innerHTML = `<h3>Les bêtes noires</h3><ul class="faune">${NOIRS.map(case_).join('')}</ul><h3>La montagne</h3><ul class="faune">${MONT.map(case_).join('')}</ul><h3>Le petit gibier</h3><ul class="faune">${FAUNE.plume.map(case_).join('')}</ul><h3>L’Afrique</h3><ul class="faune">${AFR.map(case_).join('')}</ul>` + (pris.length ? `<h3>Autres prises</h3><ul class="faune">${pris.map(case_).join('')}</ul>` : '');
 }
-const toCarnet = () => { carDe = screen; drawCarnet(); show('carnet'); $('cscr').scrollTop = 0; if (Object.keys(prog.s.carnet).some((k) => FAUNE.savane.includes(k) || LEGENDES.savane.includes(k))) afrique().then(() => { if (screen === 'carnet') drawCarnet(); }).catch(() => {}); };
+const toCarnet = () => { carDe = screen; drawCarnet(); show('carnet'); $('cscr').scrollTop = 0; afrique().then(() => { if (screen === 'carnet') drawCarnet(); }).catch(() => {}); };
 
 // ---------- réglages : vitesse de visée et main de tir
 const VIS = { Douce: .7, Normale: 1, Vive: 1.45 }; let vis = +store.get('vis', 1) || 1, gau = !!store.get('gau', 0);
@@ -198,9 +211,9 @@ addEventListener('keyup', (e) => { if (e.key === 'Shift') game?.hold(false); if 
 const stepHunter = (d) => { hi = (hi + d + 3) % 3; drawHunter(); audio.tick(); };
 const setPause = (v) => { if (v && screen !== 'hud') return; paused = v; $('pause').classList.toggle('on', v); audio.pause(v); if (!v) last = performance.now(); };
 document.addEventListener('visibilitychange', () => { if (document.hidden) { if (screen === 'hud') setPause(true); else audio.pause(true); } else if (!paused) audio.pause(false); });
-$('bplay').onclick = () => { audio.start(); audio.tick(); audio.stopTheme(); store.get('vuh', 0) ? toHub() : toChoose(); }; $('hp').onclick = () => stepHunter(-1); $('hn').onclick = () => stepHunter(1); $('hgo').onclick = () => { audio.start(); audio.tick(); const neuf = !store.get('vuh', 0); store.set('vuh', 1); neuf ? toHub() : toHunts(); }; $('argo').onclick = () => { audio.tick(); toHunts(); }; $('mp').onclick = () => { audio.tick(); toHunts(-1); }; $('mn').onclick = () => { audio.tick(); toHunts(1); };
-$('mgo').onclick = () => { audio.tick(); if (store.get('vu', 0) || HUNTS[mi].plomb || HUNTS[mi].optique) play(); else show('rules'); }; $('rgo').onclick = () => { store.set('vu', 1); play(); }; $('rre').onclick = play; $('rno').onclick = () => { audio.tick(); toHub(); }; $('fam').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; audio.tick(); fam = b.dataset.f; drawHub(); $('hubs').scrollTop = 0; }; for (const id of ['hubj', 'hubb']) $(id).onclick = (e) => { const b = e.target.closest('.mode'); if (!b) return; audio.tick(); mi = +b.dataset.k; toHunts(); }; $('btab').onclick = () => { audio.tick(); toTab(); }; $('tback').onclick = () => { audio.tick(); show('hunts'); }; $('kch').onclick = () => { audio.tick(); toChoose(); }; $('kar').onclick = () => { audio.tick(); toArms(); }; $('gbad').onclick = $('bcar').onclick = () => { audio.start(); audio.tick(); toCarnet(); }; $('cback').onclick = () => { audio.tick(); show(carDe); if (carDe === 'hub') drawHub(); }; $('grc').onclick = () => { audio.tick(); $('grade').classList.remove('on'); }; $('ammo').onclick = () => game.reload(); $('bp').onclick = () => setPause(true); $('pgo').onclick = () => setPause(false); $('pq').onclick = () => { setPause(false); ui.scope(false); ui.cine(false); scores.usage('partie quittée', { mode: HUNTS[mi].id, duree: Math.round((performance.now() - t0) / 1000) }); toHunts(); };
-document.querySelectorAll('.back').forEach((b) => { b.onclick = () => { audio.tick(); b.dataset.to === 'title' || !store.get('vuh', 0) ? toTitle() : b.dataset.to === 'hub' ? toHub() : toHunts(); }; }); document.querySelectorAll('.snd,#psn').forEach((b) => { b.onclick = () => { audio.start(); audio.mute(audio.on); store.set('mute', !audio.on); sndIcon(); }; });
+$('bplay').onclick = () => { audio.start(); audio.tick(); audio.stopTheme(); store.get('vuh', 0) ? toHub() : toChoose(); }; $('hp').onclick = () => stepHunter(-1); $('hn').onclick = () => stepHunter(1); $('hgo').onclick = () => { audio.start(); audio.tick(); const neuf = !store.get('vuh', 0); store.set('vuh', 1); neuf ? toHub() : retour(); }; $('argo').onclick = () => { audio.tick(); retour(); }; $('mp').onclick = () => { audio.tick(); toHunts(-1); }; $('mn').onclick = () => { audio.tick(); toHunts(1); };
+$('mgo').onclick = () => { audio.tick(); if (store.get('vu', 0) || HUNTS[mi].plomb || HUNTS[mi].optique) play(); else show('rules'); }; $('rgo').onclick = () => { store.set('vu', 1); play(); }; $('rre').onclick = play; $('rno').onclick = () => { audio.tick(); toHub(); }; $('fam').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; audio.tick(); fam = b.dataset.f; drawHub(); $('hubs').scrollTop = 0; }; for (const id of ['hubj', 'hubb']) $(id).onclick = (e) => { const b = e.target.closest('.mode'); if (!b) return; audio.tick(); mi = +b.dataset.k; toHunts(); }; $('btab').onclick = () => { audio.tick(); toTab(); }; $('tback').onclick = () => { audio.tick(); show('hunts'); }; $('kch').onclick = () => { audio.tick(); toChoose(); }; $('kar').onclick = $('narm').onclick = () => { audio.tick(); toArms(); }; $('ncho').onclick = () => { audio.tick(); toChoose(); }; $('gbad').onclick = $('ncar').onclick = $('bcar').onclick = () => { audio.start(); audio.tick(); toCarnet(); }; $('cback').onclick = () => { audio.tick(); show(carDe); if (carDe === 'hub') drawHub(); }; $('grc').onclick = () => { audio.tick(); $('grade').classList.remove('on'); }; $('ammo').onclick = () => game.reload(); $('bp').onclick = () => setPause(true); $('pgo').onclick = () => setPause(false); $('pq').onclick = () => { setPause(false); ui.scope(false); ui.cine(false); scores.usage('partie quittée', { mode: HUNTS[mi].id, duree: Math.round((performance.now() - t0) / 1000) }); toHunts(); };
+document.querySelectorAll('.back').forEach((b) => { b.onclick = () => { audio.tick(); b.dataset.to === 'title' || !store.get('vuh', 0) ? toTitle() : b.dataset.to === 'hub' ? toHub() : retour(); }; }); document.querySelectorAll('.snd,#psn').forEach((b) => { b.onclick = () => { audio.start(); audio.mute(audio.on); store.set('mute', !audio.on); sndIcon(); }; });
 if (!touch) $('how').innerHTML = '<b>Pour tirer juste</b>Glissez la souris pour viser, clic droit pour la lunette, Maj pour bloquer le souffle, Espace pour tirer. Une balle au coffre le fait bouler, une balle de panse le laisse courir.';
 
 // ---------- silhouettes des animaux, photographiées sur les modèles
@@ -242,6 +255,6 @@ async function boot() {
   await world.build((v) => av(.2 + v * .6)); av(.84, 'On lâche les chiens…'); await wait(20);
   const pm = new THREE.PMREMGenerator(eng.r), ss = new THREE.Scene(); let envT = null; world.onMood = () => { const p = world.skyM.parent; ss.add(world.skyM); const t = pm.fromScene(ss, .02, .1, 900); p.add(world.skyM); eng.r.setRenderTarget(null); setEnv(t.texture); if (game) { game.brassMat.envMap = t.texture; game.bullet.material.envMap = t.texture; } envT?.dispose(); envT = t; };
   game = new Game(eng, world, ui); game.furOk = true; game.fini = FINIS[prog.s.fin]; mi = store.get('mid', null); mi = mi ? HUNTS.findIndex((h) => h.id === mi) : -1; if (!ORD.includes(mi)) mi = HUNTS.findIndex((h) => h.id === 'ruee'); fam = famDe(HUNTS[mi]); hi = store.get('h', 0) % 3; game.sel = hi; makeIcons(); makeIcons(ICO_OI); Object.assign(ICO, ICO_OI); av(.92); fit(); addEventListener('resize', fit); await wait(20); game.title(); game.updateTitle(.01); eng.render(); av(1); window.__ok = true; scores.init({ store }); scores.usage('ouverture'); await wait(250); show('title'); last = performance.now();
-  window.__g = { game, eng, world, step, ui, THREE, play, toArms, toChoose, toHunts, toHub, toTab, results, prog, toCarnet, HUNTS, set: (a, b) => { mi = a; hi = b; } }; if (!Q.has('test')) requestAnimationFrame(loop);
+  window.__g = { game, eng, world, step, ui, THREE, play, toArms, toChoose, toHunts, toHub, toTab, pictos: PICTOS, results, prog, toCarnet, HUNTS, set: (a, b) => { mi = a; hi = b; } }; if (!Q.has('test')) requestAnimationFrame(loop);
 }
 boot().catch((e) => { console.error(e); showErr('Le jeu n’a pas pu démarrer : ' + e.message); });

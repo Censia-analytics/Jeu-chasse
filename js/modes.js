@@ -10,6 +10,7 @@ import { Creature } from './creatures.js';
 import { Sniper } from './sniper.js';
 import { Hardes } from './hardes.js';
 import { Petit } from './petit.js';
+import { Juste } from './juste.js';
 
 const V3 = THREE.Vector3, rnd = (a, b) => a + Math.random() * (b - a), pick = (a) => a[Math.random() * a.length | 0], TAU = Math.PI * 2;
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -315,4 +316,4 @@ export class Ferme {
   sortie() { this.G.ui.marche?.(false); this.G.world.mirador.visible = true; }
 }
 
-export const MODES = { folie: Folie, domino: Domino, poursuite: Poursuite, chrono: Chrono, siege: Siege, monstre: Monstre, mais: Mais, ferme: Ferme, sniper: Sniper, hardes: Hardes, etang: Petit, passee: Petit, perdreaux: Petit, faisans: Petit, palombes: Petit };
+export const MODES = { juste: Juste, folie: Folie, domino: Domino, poursuite: Poursuite, chrono: Chrono, siege: Siege, monstre: Monstre, mais: Mais, ferme: Ferme, sniper: Sniper, hardes: Hardes, etang: Petit, passee: Petit, perdreaux: Petit, faisans: Petit, palombes: Petit };

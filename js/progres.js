@@ -30,7 +30,7 @@ const K = (g) => g.log.filter((l) => l.key), noir = (l) => /^(sanglier|solitaire
 export const DEFIS = [
   { id: 'doub', t: 'Réussir un doublé', n: 1, xp: 600, f: serie(2) },
   { id: 'sang8', t: 'Faire bouler 8 sangliers', n: 8, cum: 1, xp: 800, f: (g) => nb(g, noir) },
-  { id: 'coeur3', t: '3 balles plein coffre dans une battue', n: 3, xp: 800, f: (g) => nb(g, (l) => l.zone === 'coeur') },
+  { id: 'coeur3', t: '3 balles plein coffre dans une battue', n: 3, xp: 800, f: (g) => nb(g, (l) => /^(j_)?coeur$/.test(l.zone)) },
   { id: 'bronze', t: 'Gagner une médaille', n: 1, xp: 1000, f: med(1) },
   { id: 'trip', t: 'Réussir un triplé', n: 1, xp: 1200, f: serie(3) },
   { id: 'm55', t: 'Un animal à plus de 55 m', n: 1, xp: 1000, f: (g) => nb(g, (l) => l.d > 55) },
@@ -47,7 +47,7 @@ export const DEFIS = [
   { id: 'quad', t: 'Réussir un quadruplé', n: 1, xp: 2000, f: serie(4) },
   { id: 'libre', t: '4 animaux en visée libre', n: 4, xp: 2200, f: (g) => (g.arme.o === 'libre' ? K(g).length : 0) },
   { id: 'eleph', cache: 1, t: 'Coucher un éléphant', n: 1, xp: 2200, f: (g) => nb(g, (l) => l.kind === 'elephant') },
-  { id: 'coeur10', t: '10 balles plein coffre dans une battue', n: 10, xp: 2500, f: (g) => nb(g, (l) => l.zone === 'coeur') },
+  { id: 'coeur10', t: '10 balles plein coffre dans une battue', n: 10, xp: 2500, f: (g) => nb(g, (l) => /^(j_)?coeur$/.test(l.zone)) },
   { id: 'vague8', t: 'Tenir jusqu’à la vague 8', n: 8, xp: 3000, f: (g) => (g.hunt.ruee ? g.vague : 0) },
   { id: 'express', t: '5 animaux à l’express', n: 5, xp: 2500, f: (g) => (g.arme.r === 'express' ? K(g).length : 0) },
   { id: 'or', t: 'Une médaille d’or', n: 1, xp: 3000, f: med(3) },

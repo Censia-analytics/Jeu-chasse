@@ -25,11 +25,20 @@ const MOTIF = {
   kudu: `{float yy=vRest.y,ss=0.;for(int i=0;i<8;i++){float a=-.62+float(i)*.125;float w=.011+.004*sin(yy*30.+a*50.);ss=max(ss,smoothstep(w,w*.55,abs(vRest.x-a-.035*sin(yy*7.+a*9.))));}
     ss*=smoothstep(.98,1.06,yy)*smoothstep(.36,.30,vRest.x)*smoothstep(-.70,-.66,vRest.x);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.80,.74,.64),ss*.9);}`,
 };
+// Onde de choc : un anneau part du point d'impact et court sur la peau, le poil se couche autour du trou.
+const ONDV = 'uniform vec4 uOnde;uniform float uOndeK;';
+const ONDE = `{ float ot=uOnde.w;if(ot<2.){ vec3 oq=transformed-uOnde.xyz;float od=length(oq),of=ot*2.1;
+  float oe=uOndeK*exp(-od*2.6)*exp(-ot*2.4)*smoothstep(of+.02,of-.05,od);
+  transformed+=normalize(objectNormal)*oe*(.050*sin((od-of)*30.)-.013*exp(-od*od*420.)*exp(-ot*5.)); } }`;
+const ONDF = `{ float ot=uOnde.w;if(ot<2.){ vec3 oq=vWP-uOnde.xyz;float od=length(oq),of=ot*2.1;
+  float oe=uOndeK*exp(-od*2.3)*exp(-ot*2.2)*smoothstep(of+.02,of-.05,od);
+  normal=normalize(normal+(viewMatrix*vec4(oq/max(od,.01),0.)).xyz*oe*1.15*cos((od-of)*30.)); } }`;
+
 function skinMaterial(scale, motif = '') {
   return patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 }), {
     key: 'skin' + scale + motif, uniforms: { uFs: { value: scale }, uTint: { value: new THREE.Color(1, 1, 1) } },
-    vpars: vfur, vert: 'vExt=ext;vRest=position;',
-    fpars: `uniform float uFs;uniform vec3 uTint;varying vec4 vExt;varying vec3 vRest;
+    vpars: vfur + ONDV, vert: 'vExt=ext;vRest=position;', peau: ONDE, normal: ONDF,
+    fpars: `${ONDV}uniform float uFs;uniform vec3 uTint;varying vec4 vExt;varying vec3 vRest;
       float strand(vec3 p){return vn(vec2(p.x*22.+p.y*9.,p.y*120.+p.z*90.)/uFs);}`,
     color: `${srgb}${MOTIF[motif] || ''}
       float st=strand(vRest);float cl=vn(vRest.xy*vec2(28.,22.)/uFs+vRest.z*15.);
@@ -44,10 +53,10 @@ function skinMaterial(scale, motif = '') {
 function furMaterial(scale, motif = '') {
   const m = patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, alphaTest: 0.5 }), {
     key: 'fur' + scale + motif, uniforms: { uFs: { value: scale } },
-    vpars: vfur + 'attribute float shell;varying float vSh;uniform float uFs;',
+    vpars: vfur + ONDV + 'attribute float shell;varying float vSh;uniform float uFs;', peau: ONDE, normal: ONDF,
     vert: `vExt=ext;vRest=position;vSh=shell;
       transformed+=normal*shell*ext.x*.034*uFs+vec3(-.030,-.016,0.)*shell*shell*ext.x*uFs;`,
-    fpars: 'uniform float uFs;varying vec4 vExt;varying vec3 vRest;varying float vSh;',
+    fpars: ONDV + 'uniform float uFs;varying vec4 vExt;varying vec3 vRest;varying float vSh;',
     color: `${srgb}${MOTIF[motif] || ''}
       vec3 hp=vRest*vec3(110.,190.,190.)/uFs;vec3 ic=floor(hp),fc=fract(hp)-.5;
       float hh=h31(ic+3.7);float len=.25+.75*hh;
@@ -157,6 +166,7 @@ export class Creature {
     for (const m of [this.mesh, this.fur]) { m.matrixAutoUpdate = false; m.matrixWorldAutoUpdate = false; m.matrixWorld.identity(); }
     if (this.spec.cornes) for (const z of [-1, 1]) { const h = new THREE.Mesh(CORNE.g, CORNE.m); h.position.set(.450 - J.head[0], 1.005 - J.head[1], .019 * z); h.rotation.set(z * .16, z > 0 ? 0 : 0, 0); this.bones.head.add(h); }
     this.phase = Math.random(); this.g = { ...GAIT.stand, ph: [...GAIT.stand.ph] }; this.speed = 0; this.alert = 0; this.graze = 0; this.look = 0; this.dead = 0; this.t = Math.random() * 100;
+    this.principal = A.d.g.main[1]; this.rx = null; // réactions détaillées (js/juste.js) : avant et arrière fléchis, tête basse, dos rond, patte tenue…
     this.elan = this.elan1 = 1; this.cad = .95 + Math.random() * .1; this.main = Math.random() < .5 ? 1 : -1; this.earT = 0; this.lean = 0; this.side = Math.random() < .5 ? 1 : -1; this.limp = 0;
   }
   gaitFor(v) {
@@ -183,9 +193,10 @@ export class Creature {
     // le corps : il s'envole, retombe et s'écrase un peu sur l'appui
     const e1 = this.elan1, up = LL * (g.a1 * air(g.c1, g.w1) + g.a2 * e1 * air(g.c2, g.w2) + g.bob * C(.08, 2)) - LL * gal * (.045 + .03 * C(.17) * st + .02 * C(.13, 2));
     // l'avant monte quand l'arrière pousse, plonge quand l'avant reçoit
-    const pitch = g.pitch * (k === 'boar' || k === 'wart' ? 1 : st) * C(.17) * (.8 + .2 * e1), tuck = g.tuck * st * C(.965);
+    const rx = this.rx, av = rx?.av || 0, ar = rx?.ar || 0, bas = LL * (k === 'boar' ? .56 : .70), bq = rx?.boite || 0, bav = bq && this.boiteQ?.[0] === 'F', bon = bq * (.5 + .5 * Math.sin(P)) * amp;
+    const pitch = g.pitch * (k === 'boar' || k === 'wart' ? 1 : st) * C(.17) * (.8 + .2 * e1) + (rx ? (ar - av) * bas / (J.S[0] - J.HS[0]) * .92 + (rx.cabre || 0) + bon * (bav ? -.10 : .10) : 0), tuck = g.tuck * st * C(.965) + (rx ? .20 * (rx.dos || 0) : 0);
     const mid0 = J.loin[0] - J.pelvis[0] + .1 * LL, aP = pitch * .9 + tuck * .75, aL = pitch + tuck * .12, aC = pitch - tuck * .38;
-    const px = J.pelvis[0], py = J.pelvis[1] + up - Math.sin(aP) * mid0 + breathe * .3;
+    const px = J.pelvis[0], py = J.pelvis[1] + up - (av + ar) * .5 * bas - bon * .05 * LL - Math.sin(aP) * mid0 + breathe * .3;
     B.pelvis.position.set(px, py, 0); B.pelvis.rotation.set(0, 0, aP);
     B.loin.rotation.set(0, 0, aL - aP); B.chest.rotation.set(0, 0, aC - aL);
     B.loin.scale.setScalar(1 + breathe * 2);
@@ -198,6 +209,7 @@ export class Creature {
     B.neck1.rotation.set(0, this.look * .35, n1 - aC * .55); B.neck2.rotation.set(0, this.look * .35, n2);
     B.head.rotation.set(0, this.look * .5, lerp(-(n1 + n2) * .72 - aC * .35 - al * .5 + gal * .05 * C(.42), gzA * -.35, gz) + Math.sin(tt * .9) * .02);
     B.jaw.rotation.set(0, 0, -(gz > .5 ? .06 + .06 * Math.sin(tt * 9) : gal * (.09 + .04 * C(.2))));
+    if (rx) { const te = (rx.tete || 0) * (1 - gz), se = rx.secoue || 0; B.neck1.rotation.z -= te * (k === 'boar' ? .38 : .95); B.neck2.rotation.z -= te * (k === 'boar' ? .25 : .55); B.head.rotation.z += te * .35; if (se > .01) { B.head.rotation.x += Math.sin(tt * 27) * .62 * se; B.neck2.rotation.y += Math.sin(tt * 27 + .7) * .30 * se; B.head.rotation.y += Math.sin(tt * 13) * .25 * se; } }
     // oreilles et queue battent à contretemps
     const ea = Math.max(0, Math.sin(tt * 2.1 + 1.3) - .86) * 3, flap = gal * .22 * C(.36);
     B.earL.rotation.set(0, gal * .5 + ea, gal * .45 + flap); B.earR.rotation.set(0, -gal * .5 - ea * .6, gal * .45 + flap * .8);
@@ -207,7 +219,7 @@ export class Creature {
     // pattes : le pied posé recule exactement à la vitesse du sol, puis il est lancé vers l'avant
     const Lc = v * T * duty, fold = g.lift / .24, vig = g.vig;
     for (let i = 0; i < 4; i++) {
-      const hind = i < 2, o = hind ? 'H' : '', S0 = J[o + 'S'], T0 = J[o + 'T'];
+      const hind = i < 2, o = hind ? 'H' : '', S0 = J[o + 'S'], T0 = J[o + 'T'], pli = hind ? ar : av, tenue = bq && this.boiteQ === (hind ? 'H' : 'F') + (i % 2 ? 'R' : 'L') ? bq : 0;
       const base = hind ? [px, py, aP, J.pelvis] : [cx, cy, aC, J.chest], sv = rotp(S0[0] - base[3][0], S0[1] - base[3][1], base[2]), Sx = base[0] + sv[0], Sy = base[1] + sv[1];
       const ph = (ph0 - g.ph[i] + 2) % 1, mid = T0[0] + LL * (gal * (hind ? .24 : .10)), xf = mid + Lc * .5, xb = mid - Lc * .5; let fx, fy, sw = 0, pat;
       if (ph < duty) { const u = ph / duty; fx = lerp(xf, xb, u); fy = T0[1]; pat = (.10 + .24 * gal) * Math.sin(Math.PI * u) * smooth(1, .8, u) - .75 * vig * smooth(.62, 1, u); } else {
@@ -218,16 +230,19 @@ export class Creature {
       }
       fx = lerp(T0[0], fx, amp); fy = lerp(T0[1], fy, amp); pat *= amp; sw *= amp;
       const ang = Math.atan2(fx - Sx, Sy - fy) - Math.atan2(T0[0] - S0[0], S0[1] - T0[1]);
-      const can = ang * (hind ? .95 : 1.02) - sw * fold * (hind ? .95 : 1.55) - (hind ? .22 * vig * amp * smooth(duty * .55, duty, ph) * smooth(duty + .25, duty, ph) : 0);
-      const ch = lerp(0, sw > 0 ? can * .55 + pat : pat, 1), F0 = J[o + 'F'], a = rotp(F0[0] - T0[0], F0[1] - T0[1], ch);
-      this.legIK(hind, i % 2 ? 'R' : 'L', base[2], Sx, Sy, fx + a[0], fy + a[1], can, ch);
+      if (tenue) { fx = lerp(fx, T0[0] + LL * (hind ? -.02 : .06) + .05 * LL * Math.sin(P + 1), tenue); fy = lerp(fy, T0[1] + LL * .20 + .03 * LL * Math.sin(P * 2), tenue); }
+      let can = ang * (hind ? .95 : 1.02) - sw * fold * (hind ? .95 : 1.55) - (hind ? .22 * vig * amp * smooth(duty * .55, duty, ph) * smooth(duty + .25, duty, ph) : 0);
+      if (tenue) can += (hind ? .55 : -.75) * tenue; let ch = lerp(0, sw > 0 ? can * .55 + pat : pat, 1); if (tenue) ch = lerp(ch, can - .55, tenue); const F0 = J[o + 'F'], a = rotp(F0[0] - T0[0], F0[1] - T0[1], ch); let Fx = fx + a[0], Fy = fy + a[1];
+      if (pli > .01) { // il s'agenouille ou s'assoit : le canon se couche au sol, le genou en avant, le jarret en arrière
+        const K0 = J[o + 'K'], e = smooth(.12, .95, pli), q = rotp(F0[0] - K0[0], F0[1] - K0[1], hind ? 1.28 : -1.32), Kx = Sx + LL * (hind ? -.10 : .16), Ky = T0[1] + LL * .07; can = lerp(can, hind ? 1.28 : -1.32, e); ch = lerp(ch, hind ? 1.15 : -1.9, e); Fx = lerp(Fx, Kx + q[0], e); Fy = lerp(Fy, Math.max(T0[1] + .03, Ky + q[1]), e) + LL * .10 * Math.sin(Math.PI * e); }
+      this.legIK(hind, i % 2 ? 'R' : 'L', base[2], Sx, Sy, Fx, Fy, can, ch, pli);
     }
-    this.tilt.rotation.set(this.lean + gal * .035 * st * C(.05) * this.main, 0, 0); this.tilt.position.set(0, 0, 0);
+    this.tilt.rotation.set(this.lean + gal * .035 * st * C(.05) * this.main, 0, 0); this.tilt.position.set(0, rx?.saut ? rx.saut / this.scale : 0, 0); if (rx) { this.roll.rotation.x = rx.roule || 0; }
   }
   /** Pose une patte : boulet en (Fx, Fy), canon incliné de can, paturon de ch (angles dans le plan du corps). */
-  legIK(hind, s, b, Sx, Sy, Fx, Fy, can, ch) {
+  legIK(hind, s, b, Sx, Sy, Fx, Fy, can, ch, pli = 0) {
     const J = this.J, B = this.bones, o = hind ? 'H' : '', S0 = J[o + 'S'], E0 = J[o + 'E'], K0 = J[o + 'K'], F0 = J[o + 'F'], w = (x) => Math.atan2(Math.sin(x), Math.cos(x));
-    const l1 = Math.hypot(E0[0] - S0[0], E0[1] - S0[1]), l2 = Math.hypot(K0[0] - E0[0], K0[1] - E0[1]), mx = (l1 + l2) * .985, mn = Math.max(Math.abs(l1 - l2) * 1.15 + .02, hind ? (this.spec.h < .6 ? .93 : .80) * Math.hypot(K0[0] - S0[0], K0[1] - S0[1]) : 0);
+    const l1 = Math.hypot(E0[0] - S0[0], E0[1] - S0[1]), l2 = Math.hypot(K0[0] - E0[0], K0[1] - E0[1]), mx = (l1 + l2) * .985, mn = Math.max(Math.abs(l1 - l2) * 1.15 + .02, hind ? (1 - pli) * (this.spec.h < .6 ? .93 : .80) * Math.hypot(K0[0] - S0[0], K0[1] - S0[1]) : 0);
     let q = rotp(K0[0] - F0[0], K0[1] - F0[1], can), dx = Fx + q[0] - Sx, dy = Fy + q[1] - Sy, D = Math.hypot(dx, dy);
     // trop loin : le canon se redresse d'abord dans l'axe, pour garder le pied à sa place
     if (D > mx) { const L = Math.hypot(q[0], q[1]), fx = Fx - Sx, fy = Fy - Sy, H = Math.hypot(fx, fy) || 1e-3, ca = clamp((H * H + mx * mx - L * L) / (2 * H * mx), -1, 1), base = Math.atan2(fy, fx), up = Math.atan2(dy, dx), s1 = w(up - base) >= 0 ? 1 : -1, t = base + s1 * Math.acos(ca); dx = Math.cos(t) * mx; dy = Math.sin(t) * mx; D = mx; if (H <= mx + L) can = w(Math.atan2(Sy + dy - Fy, Sx + dx - Fx) - Math.atan2(K0[1] - F0[1], K0[0] - F0[0])); }

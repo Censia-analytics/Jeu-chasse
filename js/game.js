@@ -199,7 +199,7 @@ export class Game {
 const pr = this.predict(shot);
     // la caméra de balle est réservée aux tirs qui le méritent, et jamais quand un autre animal est à portée
     const vital = pr && (pr.zone === 'coeur' || pr.zone === 'cou' || pr.zone === 'tete'), autre = pr && this.animals.some((a) => a !== pr.a && a.state === 'run' && !a.doomed && !a.S.interdit && a.c.root.visible && Math.abs(a.az2) < .7 && a.d < this.loin);
-    if (vital && !pr.a.S.interdit && this.scoped && !this.noKc && (pr.a.S.legende || this.portee > 420 || (!autre && this.time - (this.kcT ?? -99) > 14 && (pr.dist > 68 || (pr.zone === 'tete' && pr.dist > 45))))) { this.kcT = this.time; this.startKc(shot, pr); } this.shots.push(shot);
+    if (this.M?.ralenti) { if (pr && this.M.ralenti(pr)) { shot.d = 0; this.startKc(shot, pr); } } else if (vital && !pr.a.S.interdit && this.scoped && !this.noKc && (pr.a.S.legende || this.portee > 420 || (!autre && this.time - (this.kcT ?? -99) > 14 && (pr.dist > 68 || (pr.zone === 'tete' && pr.dist > 45))))) { this.kcT = this.time; this.startKc(shot, pr); } this.shots.push(shot);
   }
   /** Balles aimantées : le tir se corrige vers le sanglier le plus proche de la ligne. */
   aimante(pos, dir) { let m = 1.1 + .9 * this.mod.aimant, w = null; for (const a of this.animals) { if (a.state !== 'run' || a.S.interdit || a.doomed || !a.c.root.visible) continue; const V = this.vital(a).sub(pos), d = V.length(); V.addScaledVector(a.vel, d / this.VB); const k = V.dot(dir); if (k < 0) continue; const e = Math.sqrt(Math.max(0, V.lengthSq() - k * k)); if (e < m) { m = e; w = V; } } if (w) dir.copy(w.normalize()); }
@@ -259,7 +259,7 @@ const pr = this.predict(shot);
   cue(sc) { const p = (sc.pre ||= makePath(sc.p)).getPointAt(.02), [az, d] = this.rel(p); audio.crack(az, Math.min(d, 60)); if (Math.random() < .7) audio.bark(az + rnd(-.2, .2), d + 25); const br = SPECIES[sc.g[0]].bruit; if (br === 'roe' && Math.random() < .5) audio.roe(az, d); if (br === 'grunt') audio.grunt(az, Math.min(d, 45)); if (sc.g[0] === 'cerf') audio.brame(az, 60); }
   update(rdt) {
     if (this.mode === 'tableau') return this.updateTableau(rdt); if (this.mode !== 'hunt') { this.fx.update(rdt); return; }
-    const g = this.eng.g; let ts = 1; if (this.kc) { const k = this.kc; ts = k.ph === 0 ? k.pr.time / k.dur : k.ph === 1 ? (k.t < .16 ? .03 : lerp(.36, .85, smooth(.5, 1.7, k.t))) : 1; } else { this.hitT += rdt; if (this.hitT < (this.arret || .045)) ts = .08; else if (this.worth && this.hitT < 1.1) ts = lerp(.36, 1, smooth(.45, 1.1, this.hitT)); if (this.hitT > 1.2) this.worth = false; this.foc = lerp(this.foc, this.holding ? this.lv.souffle : 1, 1 - Math.exp(-rdt * 7)); ts *= this.foc; } const dt = rdt * ts; this.time += rdt; if (!this.kc) this.t += rdt; else if (this.kc.ph) this.t += dt;
+    const g = this.eng.g; let ts = 1; if (this.kc) { const k = this.kc; ts = this.M?.kts ? this.M.kts(k) : k.ph === 0 ? k.pr.time / k.dur : k.ph === 1 ? (k.t < .16 ? .03 : lerp(.36, .85, smooth(.5, 1.7, k.t))) : 1; } else { this.hitT += rdt; if (this.hitT < (this.arret || .045)) ts = .08; else if (this.worth && this.hitT < 1.1) ts = lerp(.36, 1, smooth(.45, 1.1, this.hitT)); if (this.hitT > 1.2) this.worth = false; this.foc = lerp(this.foc, this.holding ? this.lv.souffle : 1, 1 - Math.exp(-rdt * 7)); ts *= this.foc; } const dt = rdt * ts; this.time += rdt; if (!this.kc) this.t += rdt; else if (this.kc.ph) this.t += dt;
     // le meneur : jamais plus de quelques secondes sans sanglier, et des compagnies jusqu'à la fin
     if (!this.over && !this.M && !this.hunt.ruee && this.t > 1) this.meneur(rdt);
     // déroulé
@@ -325,7 +325,7 @@ const pr = this.predict(shot);
   eject(i = 0) { if (this.plomb) { const b = this.brass[this.bi = ((this.bi || 0) + 1) % 4], d = this.rf.dbl; this.etuis ||= this.brass.map(() => { const c = cartouche(); c.traverse((q) => { q.frustumCulled = false; }); c.visible = false; this.cam.add(c); return c; }); const c = this.etuis[this.bi]; c.visible = true; b.m.visible = false; b.t = .9; b.c = c; c.position.copy(this.vm.position).add(new V3(d ? (i ? .016 : -.008) : .025, d ? .03 : .01, d ? -.03 : 0)); c.rotation.set(d ? .5 : 0, 0, 0); b.v.set(d ? rnd(.10, .30) + i * .25 : rnd(.7, 1.1), rnd(.9, 1.2), d ? rnd(.10, .25) : rnd(0, .2)); return; } const b = this.brass[this.bi = ((this.bi || 0) + 1) % 4]; b.t = .9; b.m.visible = !this.kc; b.m.position.copy(this.vm.position).add(new V3(.02, .02, .05)); b.v.set(rnd(.7, 1), rnd(1.1, 1.5), rnd(.1, .3)); }
   // ---------- caméra de balle
   kcam(dt) {
-    const k = this.kc, c = this.cam, a = k.pr.a, g = this.eng.g; k.t += dt; const B = this.bullet; g.scope.value = 0; this.ui.reticle(0, this); U.uClear.value.set(k.pr.a.c.root.position.x, 0, k.pr.a.c.root.position.z, 1);
+    if (this.M?.kcam) return this.M.kcam(dt); const k = this.kc, c = this.cam, a = k.pr.a, g = this.eng.g; k.t += dt; const B = this.bullet; g.scope.value = 0; this.ui.reticle(0, this); U.uClear.value.set(k.pr.a.c.root.position.x, 0, k.pr.a.c.root.position.z, 1);
     const dir = k.shot.v.clone().normalize(), sd = new V3(-dir.z, 0, dir.x).normalize().multiplyScalar(k.side); if (k.ph === 0) {
       const u = clamp(k.t / k.dur), P = k.shot.done ? k.pr.point : k.shot.p; B.visible = true; B.position.copy(P); B.lookAt(P.clone().sub(dir)); B.rotateZ(k.t * 40); g.slow.value = 1;
       const near = P.clone().addScaledVector(dir, -.62 + .15 * u).addScaledVector(sd, .10 + .30 * u).add(new V3(0, .085, 0)); const T = k.pr.point, end = T.clone().addScaledVector(dir, -2.6).addScaledVector(sd, 2.3).add(new V3(0, .5, 0)); const m = smooth(.62, 1, u); near.lerp(end, m); near.y = Math.max(near.y, height(near.x, near.z) + .35); c.position.copy(near); const look = P.clone().addScaledVector(dir, 3).lerp(T, smooth(.35, .9, u)); c.lookAt(look); c.fov = lerp(c.aspect < 1 ? 58 : 40, c.aspect < 1 ? 52 : 34, u); c.updateProjectionMatrix();
@@ -338,7 +338,7 @@ const pr = this.predict(shot);
     else { this.endKc(); }
   }
   endKc() { this.kc = null; U.uClear.value.w = 0; this.bullet.visible = false; this.eng.g.slow.value = 0; this.ui.cine(false); this.scoped = !this.over; this.sk = this.over ? 0 : 1; this.ui.scope(this.scoped); this.shots = this.shots.filter((s) => !s.done); this.ui.fadeIn(); }
-  skipKc() { if (this.kc && this.kc.ph === 1 && this.kc.t > .5) this.endKc(); }
+  skipKc() { if (this.M?.passe) return this.M.passe(); if (this.kc && this.kc.ph === 1 && this.kc.t > .5) this.endKc(); }
 
   // ---------- mises en scène
   title() { this.clear(); this.mode = 'title'; this.world.setMood('titre'); this.snow = false; const a = new Creature('stag', { scale: 1.06 }); a.root.position.set(-6.2, height(-6.2, -25), -25); a.root.rotation.y = .35; a.alert = 1; this.eng.scene.add(a.root); this.star = a; const h = new Creature('stag', { scale: .85, antlers: false }); h.root.position.set(-11.5, height(-11.5, -31), -31); h.root.rotation.y = 2.7; h.graze = 1; this.eng.scene.add(h.root); this.star2 = h; this.extra.push(a.root, h.root); this.world.focus(-7, -26, 9); this.ct = 0; this.cam.near = .06; }

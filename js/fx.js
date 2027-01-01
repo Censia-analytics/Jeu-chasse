@@ -11,6 +11,8 @@ export const U = {
   uSnow: { value: 0 },
   uWind: { value: 1 },
   uClear: { value: new THREE.Vector4(0, 0, 0, 0) }, // caméra de balle : cible et force du dégagement des herbes
+  uOnde: { value: new THREE.Vector4(0, 0, 0, 99) }, // onde de choc sur la peau : point d'impact et temps écoulé
+  uOndeK: { value: 1 },
   uShadeMap: { value: null }, // carte d'ombre fixe des arbres, vue de dessus
   uShadeBox: { value: new THREE.Vector4(-80, -110, 160, 160) }, // x0, z0, largeur, profondeur
 };
@@ -74,6 +76,7 @@ export function patch(mat, o = {}) {
     s.vertexShader = s.vertexShader
       .replace('#include <common>', `#include <common>\nuniform float uTime,uWind,uSnow;\n${o.noiseV ? NOISE : ''}\n${o.vpars || ''}`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>\n${o.vert || ''}`)
+      .replace('#include <skinning_vertex>', `#include <skinning_vertex>\n${o.peau || ''}`)
       .replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>\n${o.vnormal || ''}`);
     let f = s.fragmentShader
       .replace('#include <fog_pars_fragment>', '')

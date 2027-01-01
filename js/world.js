@@ -95,6 +95,8 @@ MOODS.nuit = { az: 38, alt: 5, sun: C(.7, .42, .36), sky: C(.30, .36, .58), gnd:
 MOODS.layon = { ...MOODS.matin, lieu: 'layon', az: 30, alt: 38, hemi: 1.95, expo: 1.12, fd: [.0022, .004, .4] };
 MOODS.plaine = { ...MOODS.matin, lieu: 'plaine', az: -58, alt: 21, sun: C(4.5, 3.2, 1.85), hor: C(.72, .74, .80), fog: C(.50, .55, .62), fogSun: C(.60, .40, .20), fd: [.0013, .0008, .3], cloud: .42, leaf: .15, motes: .5 };
 MOODS.lune = { ...MOODS.nuit, az: 48, alt: 34, sun: C(1.25, 1.55, 2.15), sky: C(.34, .46, .78), gnd: C(.16, .18, .24), hemi: 1.5, zen: C(.02, .05, .15), hor: C(.13, .20, .36), fog: C(.10, .16, .27), fogSun: C(.22, .32, .50), fd: [.0024, .008, .40], expo: 1.25 };
+// soleil dans le dos du tireur, lumière dorée : on voit le moindre poil
+MOODS.juste = { ...MOODS.plaine, az: 142, alt: 21, sun: C(4.5, 3.5, 2.35), sky: C(.58, .70, .96), gnd: C(.38, .28, .16), hemi: 1.45, hor: C(.98, .80, .62), fog: C(.46, .46, .50), fogSun: C(.70, .46, .24), fd: [.0010, .0010, .3], cloud: .5 };
 MOODS.plainesoir = { ...MOODS.plaine, az: -38, alt: 9, sun: C(4.6, 2.0, .75), sky: C(.48, .44, .62), gnd: C(.34, .20, .12), hemi: 1.3, zen: C(.10, .14, .36), hor: C(1.30, .60, .28), fog: C(.46, .34, .34), fogSun: C(1.6, .66, .22), fd: [.0018, .0016, .3], cloud: .7, expo: 1.1 };
 MOODS.champ = { ...MOODS.plaine, lieu: 'champ', az: 64, alt: 26 };
 MOODS.mais = { ...MOODS.nuit, lieu: 'champ', az: 48, alt: 34, sun: C(1.25, 1.5, 2.0), sky: C(.36, .46, .74), gnd: C(.2, .19, .2), hemi: 1.7, zen: C(.02, .05, .15), hor: C(.13, .20, .36), fog: C(.10, .15, .25), fogSun: C(.22, .32, .50), fd: [.0018, .002, .3], expo: 1.6 };

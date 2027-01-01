@@ -10,18 +10,40 @@ const vfur = `attribute vec4 ext;varying vec4 vExt;varying vec3 vRest;`;
 
 // robes dessinées dans le nuanceur : ocelles du léopard, raies du koudou
 const MOTIF = {
-  // sanglier : soies grisonnantes, flanc brun, pattes et groin sombres. Il doit se lire, même à contre-jour.
-  sanglier: `{float l=dot(diffuseColor.rgb,vec3(.3,.6,.1));float br=vn(vec2(vRest.x*64.+vRest.y*30.,vRest.y*54.+vRest.z*150.)),tk=vn(vRest.xy*vec2(7.,9.)+vRest.z*4.);
-    vec3 gr=mix(vec3(.080,.052,.032),vec3(.235,.175,.120),br*br);gr*=mix(.80,1.25,tk);gr=mix(gr,gr*vec3(.78,.80,.86),smoothstep(.62,.92,vRest.y));
-    diffuseColor.rgb=mix(diffuseColor.rgb,gr,smoothstep(.20,.04,l)*.86*(1.-vExt.y)*smoothstep(.16,.42,vRest.y));}`,
+  // sanglier : soies sombres à pointe cendrée, sous-poil brun chaud, nappe plus claire au flanc
+  sanglier: `{float fl0=smoothstep(.30,.45,vRest.y)*smoothstep(.82,.62,vRest.y)*(1.-vFl.y);diffuseColor.rgb*=mix(vec3(1.),mix(vec3(1.50,1.44,1.38),vec3(1.58,1.50,1.38),fl0),nu);
+    float ce=smoothstep(.50,.90,po.b)*nu*smoothstep(.34,.55,vRest.y);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.36,.29,.21),ce*(.34+.22*tk)*(1.-.75*vFl.y));}`,
+  // marcassin : livrée, des raies crème du garrot à la croupe, qui se cassent en pointillés sur la cuisse
+  marcassin: `{float ph=atan(abs(vRest.z)*1.25,max(vRest.y-.545,.0))*1.0+smoothstep(.56,.40,vRest.y)*.55;float on=(vn(vec2(vRest.x*7.,ph*3.))-.5)*.16;float w=ph+on;
+    float k=w*5.6-.25;float ra=smoothstep(-.15,.85,sin(k*3.1416-1.1)+(po.r-.5)*.5);ra*=smoothstep(.10,.16,w)*smoothstep(1.62,1.40,w);
+    float ca=smoothstep(-.20,-.34,vRest.x);ra*=mix(1.,smoothstep(.34,.52,vn(vec2(vRest.x*19.,floor(k*.5+.3)*7.+3.))),ca);
+    ra*=smoothstep(.50,.36,vRest.x)*smoothstep(-.50,-.44,vRest.x)*(1.-smoothstep(.3,.8,vFl.x))*nu;
+    vec3 br=diffuseColor.rgb*mix(vec3(.52,.45,.40),vec3(1.),max(smoothstep(.45,.60,vFl.x),smoothstep(1.35,1.75,w)));
+    br=mix(diffuseColor.rgb,br,smoothstep(.55,.35,vRest.x)*nu);diffuseColor.rgb=mix(br,vec3(.52,.37,.205)*(.75+.5*po.r),ra*.88);}`,
   // chamois : robe brune, raie du dos et pattes noires, masque clair barré d'un trait sombre
   chamois: `{float g0=dot(diffuseColor.rgb,vec3(.4,.4,.2));vec3 b=vec3(.30,.175,.090)*(.55+g0*3.2);float dos=smoothstep(.725,.775,vRest.y)*smoothstep(.34,.25,vRest.x);b=mix(b,vec3(.030,.020,.015),dos*.85);
     b=mix(b,vec3(.026,.018,.014),smoothstep(.47,.36,vRest.y));b=mix(b,vec3(.05,.032,.022),smoothstep(.555,.515,vRest.y)*.8);b=mix(b,vec3(.06,.04,.028),smoothstep(-.36,-.39,vRest.x));
     float te=smoothstep(.385,.42,vRest.x)*smoothstep(.83,.87,vRest.y);b=mix(b,vec3(.66,.55,.40),te);vec2 e=vRest.xy-vec2(.462,.962),dr=normalize(vec2(.115,-.075));float al=clamp(dot(e,dr),-.045,.13);b=mix(b,vec3(.035,.022,.016),te*smoothstep(.022,.013,length(e-dr*al)));b=mix(b,vec3(.60,.48,.34),smoothstep(.40,.44,vRest.x)*smoothstep(.86,.82,vRest.y)*smoothstep(.72,.78,vRest.y)*.8);diffuseColor.rgb=mix(b,diffuseColor.rgb,vExt.y);}`,
-  leopard: `{vec3 q=vRest*vec3(20.,20.,17.);float lim=smoothstep(.31,.35,vRest.x)+smoothstep(.27,.22,vRest.y)+smoothstep(-.33,-.36,vRest.x);if(lim>.5)q*=1.75;vec3 iq=floor(q),fq=fract(q);float d1=9.,hh=0.;vec3 dv=vec3(0.);
-    for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++)for(int k=-1;k<=1;k++){vec3 g=vec3(float(i),float(j),float(k));vec3 o=vec3(h31(iq+g+1.3),h31(iq+g+7.7),h31(iq+g+4.1))*.7+.15;vec3 e=g+o-fq;float dd=dot(e,e);if(dd<d1){d1=dd;dv=e;hh=h31(iq+g+9.);}}
-    d1=sqrt(d1);float an=atan(dv.y,dv.x+dv.z*.6);float rg=smoothstep(.13,.05,abs(d1-.33))*smoothstep(-.75,-.35,sin(an*3.+hh*6.));float pl=smoothstep(.34,.26,d1);float sp=lim>.5?pl:rg;
-    if(lim<.5)diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.62,.50,.38),smoothstep(.34,.22,d1)*.8);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.012,.008,.006),sp*(1.-vExt.y)*smoothstep(.485,.455,vRest.x));}`,
+  // léopard : ocelles serrés à cœur fauve sur le tronc, taches pleines sur la tête, les pattes et la queue
+  leopard: `{float az=abs(vRest.z);vec3 or=vec3(.56,.335,.120)*mix(.72,1.12,smoothstep(.44,.32,vRest.y));float qu=smoothstep(-.33,-.37,vRest.x)*(1.-vFl.x);diffuseColor.rgb=mix(diffuseColor.rgb*vec3(.86,.74,.60),or,qu*smoothstep(-.9,-.3,vRn.y));
+    float lim=max(max(smoothstep(.25,.29,vRest.x),smoothstep(.25,.20,vRest.y)),max(qu,smoothstep(.4,.7,vFl.x)));vec2 q=lim>.5?vec2(vRest.x+az*.8,vRest.y-az*.5)*mix(37.,52.,step(.5,vFl.y)):vec2(vRest.x,atan(az,vRest.y-.37)*.088)*21.;
+    vec2 iq=floor(q),fq=fract(q),dv=vec2(0.);float d1=9.,hh=0.;
+    for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++){vec2 g=vec2(float(i),float(j)),e=g+vec2(h21(iq+g+1.3),h21(iq+g+7.7))*.62+.19-fq;float dd=dot(e,e);if(dd<d1){d1=dd;dv=e;hh=h21(iq+g+9.);}}
+    d1=sqrt(d1);float an=atan(dv.y,dv.x),bo=d1+.05*sin(an*3.+hh*9.)+.05*(po.r-.5);float rg=smoothstep(.12,.06,abs(bo-.33))*smoothstep(-.95,-.45,sin(an*3.+hh*6.28));float pl=smoothstep(.33,.25,bo);float sp=lim>.5?pl:rg;
+    if(lim<.5)diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.66,.50,.36),smoothstep(.34,.24,bo));diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.014,.009,.006),sp*.95*nu*smoothstep(.485,.455,vRest.x));}`,
+  // cerf : roux profond, raie sombre sur l'échine, pattes et encolure plus brunes
+  stag: `{diffuseColor.rgb*=mix(vec3(1.05,.97,.92),vec3(.60,.54,.50),dos*.8);diffuseColor.rgb*=mix(vec3(1.),vec3(.66,.64,.64),smoothstep(.35,.9,vFl.x));}`,
+  roe: `{diffuseColor.rgb*=mix(vec3(1.04,.98,.92),vec3(.72,.64,.56),dos*.7);}`,
+  fox: `{diffuseColor.rgb*=mix(vec3(.94,.90,.86),vec3(.66,.54,.44),dos*.8);}`,
+  // mouflon : selle claire fondue dans le poil, échine et bas du flanc presque noirs
+  mouflon: `{float co=(1.-vFl.y)*(1.-smoothstep(.3,.8,vFl.x))*smoothstep(-.50,-.42,vRest.x)*smoothstep(.40,.30,vRest.x)*smoothstep(.70,.78,vRest.y);vec3 b=vec3(.150,.066,.032);diffuseColor.rgb=mix(diffuseColor.rgb,b,co);
+    vec2 e=(vRest.xy-vec2(-.08+(vRest.y-.94)*.35,.945))/vec2(.17,.125);float se=co*smoothstep(1.30,.20,length(e)+(po.r-.5)*.6+(po.g-.5)*.9+(tk-.5)*.9);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.40,.335,.255),se*.85);diffuseColor.rgb*=mix(vec3(1.),vec3(.42,.40,.40),dos*.8);}`,
+  // buffle : cuir presque noir, poil rare, boue séchée au bas du corps
+  buffle: `{diffuseColor.rgb=diffuseColor.rgb*1.35+vec3(.014,.011,.008)*nu;float bo=smoothstep(.62,.25,vRest.y+(tk-.5)*.5)*nu;diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.15,.115,.080),bo*.45*(.5+po.g));}`,
+  wart: `{float l=dot(diffuseColor.rgb,vec3(.3,.6,.1));diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(l),diffuseColor.rgb,.55)*vec3(.92,.86,.76),nu);diffuseColor.rgb*=mix(1.,.45,dos*.8);}`,
+  oryx: `{diffuseColor.rgb*=mix(vec3(1.),mix(vec3(.80,.74,.69),vec3(.50,.45,.42),dos*.7),(1.-vFl.x)*(1.-vFl.y)*nu);}`,
+  // babouin : poil annelé, olive et paille
+  babouin: `{diffuseColor.rgb=mix(diffuseColor.rgb*.85,vec3(.36,.28,.13),smoothstep(.45,.9,po.b)*.5*nu*(1.-vFl.y*.6));}`,
   kudu: `{float yy=vRest.y,ss=0.;for(int i=0;i<8;i++){float a=-.62+float(i)*.125;float w=.011+.004*sin(yy*30.+a*50.);ss=max(ss,smoothstep(w,w*.55,abs(vRest.x-a-.035*sin(yy*7.+a*9.))));}
     ss*=smoothstep(.98,1.06,yy)*smoothstep(.36,.30,vRest.x)*smoothstep(-.70,-.66,vRest.x);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.80,.74,.64),ss*.9);}`,
 };
@@ -34,37 +56,74 @@ const ONDF = `{ float ot=uOnde.w;if(ot<2.){ vec3 oq=vWP-uOnde.xyz;float od=lengt
   float oe=uOndeK*exp(-od*2.3)*exp(-ot*2.2)*smoothstep(of+.02,of-.05,od);
   normal=normalize(normal+(viewMatrix*vec4(oq/max(od,.01),0.)).xyz*oe*1.15*cos((od-of)*30.)); } }`;
 
-function skinMaterial(scale, motif = '') {
+// Texture de poil, fabriquée une fois : mèches couchées dans le sens de la hauteur. R : relief du poil, V : mèche, B : tirage propre à chaque poil.
+let POIL = null;
+function poil() {
+  if (POIL) return POIL;
+  const n = 512, m = n - 1, A = new Float32Array(n * n).fill(.3), B = new Float32Array(n * n).fill(.5), C = new Float32Array(n * n); let s = 7;
+  const R = () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  const trait = (L, W, f) => { const x0 = R() * n, y0 = R() * n, a = (R() - .5) * .34, c = (R() - .5) * .5; for (let i = 0; i < L; i++) { const u = i / L, w = W * (1 - u * u * .85), x = x0 + a * i + c * i * u, y = (y0 + i) & m; for (let j = Math.floor(x - w); j <= x + w; j++) { const e = Math.abs(j - x) / w; if (e <= 1) f(y * n + (j & m), u, e); } } };
+  for (let k = 0; k < 420; k++) { const t = .35 + R() * .5; trait(120 + R() * 90, 13 + R() * 12, (q, u, e) => { C[q] = (t + .25 * u) * (1 - .55 * e * e); }); }
+  for (let p = 0; p < 2; p++) for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const q = y * n + x; C[q] = (C[q] * 2 + C[y * n + ((x + 2) & m)] + C[y * n + ((x - 2) & m)] + C[((y + 3) & m) * n + x] + C[((y - 3) & m) * n + x]) / 6; }
+  for (let k = 0; k < 11000; k++) { const t = .55 + R() * .45, r = R(); trait(46 + R() * 50, 1.3 + R() * 1.1, (q, u, e) => { A[q] = t * (.45 + .55 * Math.sqrt(u)) * (1 - .6 * e * e); B[q] = r; }); }
+  const D = new Uint8Array(n * n * 4), moy = (T) => { let v = 0; for (const x of T) v += x; return .5 / (v / T.length); }, ka = moy(A), kc = moy(C);
+  for (let q = 0; q < n * n; q++) { D[q * 4] = Math.min(255, A[q] * ka * 255); D[q * 4 + 1] = Math.min(255, C[q] * kc * 255); D[q * 4 + 2] = B[q] * 255; D[q * 4 + 3] = 255; }
+  POIL = new THREE.DataTexture(D, n, n); POIL.wrapS = POIL.wrapT = THREE.RepeatWrapping; POIL.magFilter = THREE.LinearFilter; POIL.minFilter = THREE.LinearMipmapLinearFilter; POIL.generateMipmaps = true; POIL.anisotropy = 4; POIL.needsUpdate = true;
+  return POIL;
+}
+// sens du poil : couché vers l'arrière sur le corps, vers le bas sur les pattes, du nez vers la nuque sur la tête
+const SENS = `{ vec4 si=skinIndex,sw=skinWeight;vec4 pa=step(12.5,si)*(1.-step(18.5,si)*(1.-step(20.5,si))*.45)+step(10.5,si)*(1.-step(12.5,si))*.35;vec4 te=step(4.5,si)*(1.-step(6.5,si));
+  vFl=vec2(clamp(dot(pa,sw),0.,1.),dot(te,sw));vRn=objectNormal; }
+  vec3 fl=normalize(mix(mix(vec3(-.94,-.34,0.),vec3(-.12,-1.,0.),vFl.x),vec3(-.84,.52,0.),vFl.y));`;
+const PEAUV = ONDE + `vTg=(modelViewMatrix*vec4((bindMatrixInverse*(skinMatrix*(bindMatrix*vec4(fl,0.)))).xyz,0.)).xyz;`;
+const PEL = `uniform sampler2D uPoil;varying vec2 vFl;varying vec3 vRn,vTg;
+  vec4 pelage(float e){ vec3 p=vRest/e;vec3 n=normalize(vRn);float z=abs(p.z);
+    float h=smoothstep(.25,.75,vFl.y),l=max(smoothstep(.25,.75,vFl.x),smoothstep(.62,.88,abs(n.x)))*(1.-h),t=smoothstep(.60,.88,n.y)*(1.-l)*(1.-h);
+    vec4 a=texture2D(uPoil,vec2(dot(p.xy,vec2(.34,-.94))+z*.35,dot(p.xy,vec2(-.94,-.34)))),b=texture2D(uPoil,vec2(p.x+z*.9,-p.y)),c=texture2D(uPoil,vec2(z,-p.x)),d=texture2D(uPoil,vec2(dot(p.xy,vec2(.52,.84))+z*.6,dot(p.xy,vec2(-.84,.52)))*1.35);
+    return mix(mix(mix(a,c,t),b,l),d,h); }`;
+// robe grise (animaux blancs ou roux) et teinte
+const TEINTE = 'if(uGris>.5)diffuseColor.rgb=pow(vec3(dot(diffuseColor.rgb,vec3(.45,.4,.15))),vec3(.6));diffuseColor.rgb*=uTint;';
+const teinte = (o) => ({ uTint: { value: new THREE.Color(...(o?.tint || [1, 1, 1])) }, uGris: { value: o?.gris ? 1 : 0 } });
+
+function skinMaterial(scale, motif = '', o = null) {
   return patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 }), {
-    key: 'skin' + scale + motif, uniforms: { uFs: { value: scale }, uTint: { value: new THREE.Color(1, 1, 1) } },
-    vpars: vfur + ONDV, vert: 'vExt=ext;vRest=position;', peau: ONDE, normal: ONDF,
-    fpars: `${ONDV}uniform float uFs;uniform vec3 uTint;varying vec4 vExt;varying vec3 vRest;
-      float strand(vec3 p){return vn(vec2(p.x*22.+p.y*9.,p.y*120.+p.z*90.)/uFs);}`,
-    color: `${srgb}${MOTIF[motif] || ''}
-      float st=strand(vRest);float cl=vn(vRest.xy*vec2(28.,22.)/uFs+vRest.z*15.);
-      diffuseColor.rgb*=mix(1.,.62+.62*st+.22*(cl-.5),1.-vExt.y);
-      diffuseColor.rgb*=mix(.35,1.,vExt.z);`,
-    rough: 'roughnessFactor=mix(.82,.12,vExt.y);',
-    out: `{ float rim=pow(1.-saturate(dot(normal,normalize(vViewPosition))),3.)*pow(1.-vExt.y,4.);
+    key: 'skin' + motif, uniforms: { uFs: { value: scale }, uPoil: { value: poil() }, ...teinte(o) },
+    vpars: vfur + ONDV + 'varying vec2 vFl;varying vec3 vRn,vTg;', vert: 'vExt=ext;vRest=position;' + SENS, peau: PEAUV,
+    fpars: `${ONDV}uniform float uFs,uGris;uniform vec3 uTint;varying vec4 vExt;varying vec3 vRest;${PEL}`,
+    color: `${srgb}float nu=1.-vExt.y,ras=nu*mix(1.,.55,max(vFl.x,vFl.y));vec4 po=pelage(.30*uFs);float tk=vn(vRest.xy*vec2(5.,7.)/uFs+vRest.z*3.);float dos=smoothstep(.90,.99,normalize(vRn).y)*(1.-vFl.x)*(1.-vFl.y);
+      ${MOTIF[motif] || ''}
+      diffuseColor.rgb*=1.+ras*(1.15*(po.r-.5)+.75*(po.g-.5)+.22*(tk-.5));
+      diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*1.5+.012,smoothstep(.72,.95,po.b)*ras*.55*(1.-.7*vFl.y));
+      ${TEINTE}diffuseColor.rgb*=mix(.35,1.,vExt.z);float bh=(po.r*.5+po.g*.9)*ras;`,
+    normal: `{ vec3 sx=dFdx(-vViewPosition),sy=dFdy(-vViewPosition),R1=cross(sy,normal),R2=cross(normal,sx);float dt=dot(sx,R1)*faceDirection;
+      vec3 g=sign(dt)*(dFdx(bh)*R1+dFdy(bh)*R2)*.0065*uFs*smoothstep(.12,.50,dot(normal,normalize(vViewPosition)));normal=normalize(abs(dt)*normal-g); }` + ONDF,
+    rough: 'roughnessFactor=mix(.86,.12,vExt.y);',
+    out: `{ vec3 V=normalize(vViewPosition);float rim=pow(1.-saturate(dot(normal,V)),3.)*pow(1.-vExt.y,4.);
       vec3 vdir=normalize(vWP-cameraPosition);float back=pow(max(dot(vdir,uSun),0.),2.);
+      vec3 T=normalize(normalize(vTg)+normal*(po.r-.5)*.5),Hh=normalize(V+(viewMatrix*vec4(uSun,0.)).xyz);float th=dot(T,Hh),lu=pow(sqrt(max(0.,1.-th*th)),34.)*ras;
+      outgoingLight+=reflectedLight.directDiffuse*lu*.85+vec3(dot(reflectedLight.directDiffuse,vec3(.33)))*lu*.22;
       outgoingLight+=diffuseColor.rgb*rim*(uFogCol*.8+uFogSun*back*2.2*treeShade(vWP))+uFogCol*rim*rim*.05; }`,
   });
 }
-function furMaterial(scale, motif = '') {
+function furMaterial(scale, motif = '', o = null) {
   const m = patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, alphaTest: 0.5 }), {
-    key: 'fur' + scale + motif, uniforms: { uFs: { value: scale } },
-    vpars: vfur + ONDV + 'attribute float shell;varying float vSh;uniform float uFs;', peau: ONDE, normal: ONDF,
-    vert: `vExt=ext;vRest=position;vSh=shell;
-      transformed+=normal*shell*ext.x*.034*uFs+vec3(-.030,-.016,0.)*shell*shell*ext.x*uFs;`,
-    fpars: ONDV + 'uniform float uFs;varying vec4 vExt;varying vec3 vRest;varying float vSh;',
-    color: `${srgb}${MOTIF[motif] || ''}
-      vec3 hp=vRest*vec3(110.,190.,190.)/uFs;vec3 ic=floor(hp),fc=fract(hp)-.5;
-      float hh=h31(ic+3.7);float len=.25+.75*hh;
+    key: 'fur' + motif, uniforms: { uFs: { value: scale }, ...teinte(o) },
+    vpars: vfur + ONDV + 'attribute float shell;varying float vSh;uniform float uFs;varying vec2 vFl;varying vec3 vRn;', peau: ONDE, normal: ONDF,
+    vert: `vExt=ext;vRest=position;vSh=shell;${SENS}
+      transformed+=(normal*shell*.034+fl*shell*shell*.036)*ext.x*uFs;`,
+    fpars: ONDV + 'uniform float uFs,uGris;uniform vec3 uTint;varying vec4 vExt;varying vec3 vRest;varying float vSh;varying vec2 vFl;varying vec3 vRn;',
+    color: `${srgb}
+      vec2 ax=vFl.y>.5?vec2(-.84,.52):vFl.x>.5?vec2(-.12,-.99):vec2(-.94,-.34);vec3 hp=vec3(dot(vRest.xy,ax)*78.,dot(vRest.xy,vec2(-ax.y,ax.x))*215.,vRest.z*215.)/uFs;
+      hp.x+=h21(floor(hp.yz)+2.3)*13.;vec3 ic=floor(hp),fc=fract(hp)-.5;
+      float hh=h31(ic+3.7),me=vn(vec2(vRest.x*17.-vRest.y*6.,vRest.y*30.+abs(vRest.z)*22.)/uFs);float len=.15+.55*hh+.45*me;
       vec3 of=(vec3(h31(ic+11.),h31(ic+27.),h31(ic+5.))-.5)*.5;
       float rr=length(fc-of);
       if(vExt.x<.06||vSh>len||rr>.52*(1.-.75*vSh/len))discard;
-      diffuseColor.a=1.;
-      diffuseColor.rgb*=(.78+.5*vSh)*(.8+.45*hh)*mix(.45,1.,vExt.z);`,
+      diffuseColor.a=1.;float nu=1.-vExt.y,ras=nu*mix(1.,.55,max(vFl.x,vFl.y));vec4 po=vec4(.5,me,h31(ic+17.),1.);float tk=.5;float dos=smoothstep(.90,.99,normalize(vRn).y)*(1.-vFl.x)*(1.-vFl.y);
+      ${MOTIF[motif] || ''}
+      diffuseColor.rgb*=(.55+.75*vSh)*(.78+.44*hh)*(.84+.32*me);
+      diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*1.5+.012,smoothstep(.72,.95,po.b)*smoothstep(.3,.8,vSh)*.6);
+      ${TEINTE}diffuseColor.rgb*=mix(.45,1.,vExt.z);`,
     out: `{ float rim=pow(1.-saturate(dot(normal,normalize(vViewPosition))),2.);
       vec3 vdir=normalize(vWP-cameraPosition);float back=pow(max(dot(vdir,uSun),0.),2.);
       outgoingLight+=diffuseColor.rgb*rim*(uFogCol*.9+uFogSun*back*3.2*treeShade(vWP)); }`,
@@ -128,9 +187,10 @@ const CORNE = (() => { const pts = [[0, -.01], [.010, .05], [.016, .10], [.013, 
 const cache = {};
 /** Ajoute des animaux chargés à part. */
 export const ajouter = (d) => Object.assign(DATA, d);
-function assets(kind) {
-  if (cache[kind]) return cache[kind];
-  const d = DATA[SPEC[kind].data], g = decodeMesh(d);
+// le sanglier a trois corps : mâle, laie, marcassin (mêmes réglages, mêmes articulations pour les adultes)
+function assets(kind, corps = kind) {
+  if (cache[corps]) return cache[corps];
+  const d = DATA[corps === kind ? SPEC[kind].data : corps], g = decodeMesh(d);
   const mk = (withAnt) => {
     const h = new THREE.BufferGeometry(); for (const k in g.attributes) h.setAttribute(k, g.attributes[k]);
     h.setIndex(g.index); h.boundingSphere = g.boundingSphere; h.boundingBox = g.boundingBox;
@@ -142,7 +202,8 @@ function assets(kind) {
   fur.setIndex(g.index); fur.setDrawRange(0, d.g.main[1]); fur.instanceCount = SHELLS;
   fur.setAttribute('shell', new THREE.InstancedBufferAttribute(new Float32Array([...Array(SHELLS)].map((_, i) => (i + 1) / SHELLS)), 1));
   fur.boundingSphere = g.boundingSphere; fur.boundingBox = g.boundingBox;
-  return cache[kind] = { d, plain: mk(false), full: mk(true), fur, mat: skinMaterial(SPEC[kind].fs, SPEC[kind].motif), furMat: furMaterial(SPEC[kind].fs, SPEC[kind].motif) };
+  const motif = corps === 'marcassin' ? corps : SPEC[kind].motif || kind;
+  return cache[corps] = { d, motif, plain: mk(false), full: mk(true), fur, mat: skinMaterial(SPEC[kind].fs, motif), furMat: furMaterial(SPEC[kind].fs, motif) };
 }
 
 const rotp = (x, y, a) => { const c = Math.cos(a), s = Math.sin(a); return [x * c - y * s, x * s + y * c]; };
@@ -151,7 +212,10 @@ export class Creature {
   /** kind: stag|roe|boar|fox|hound. o: {scale, antlers, tint, fur} */
   constructor(kind, o = {}) {
     this.kind = kind; this.spec = SPEC[kind]; this.scale = o.scale || 1; this.o = o;
-    const A = assets(kind), J = A.d.joints; this.J = J;
+    let corps = kind;
+    if (kind === 'boar') { if (o.stripes) { corps = 'marcassin'; o = this.o = { ...o, stripes: false, tint: null }; } else if (o.antlers === false || (o.antlers == null && !o.tint && this.scale < .95 && Math.random() < .4)) corps = 'laie'; }
+    this.corps = corps;
+    const A = assets(kind, corps), J = A.d.joints; this.J = J;
     this.bones = {}; const list = A.d.names.map((n) => { const b = new THREE.Bone(); b.name = n; return this.bones[n] = b; });
     const pos = {};
     for (const n of A.d.names) {
@@ -171,13 +235,12 @@ export class Creature {
     this.root.updateMatrixWorld(true);
     const inv = list.map((b) => { const p = pos[b.name]; return new THREE.Matrix4().makeTranslation(-p[0], -p[1], -p[2]); });
     this.skel = new THREE.Skeleton(list, inv);
-    let mat = A.mat;
-    if (o.tint) { mat = skinMaterial(this.spec.fs, this.spec.motif); const c = mat.onBeforeCompile; const tint = new THREE.Color(...o.tint); mat.onBeforeCompile = (s) => { c(s); s.uniforms.uTint.value = tint; s.fragmentShader = s.fragmentShader.replace('diffuseColor.rgb*=mix(.35,1.,vExt.z);', (o.gris ? 'diffuseColor.rgb=pow(vec3(dot(diffuseColor.rgb,vec3(.45,.4,.15))),vec3(.6))*mix(.35,1.,vExt.z)*uTint;' : 'diffuseColor.rgb*=mix(.35,1.,vExt.z)*uTint;') + (o.stripes ? 'diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.55,.36,.18),smoothstep(.2,.7,sin(vRest.y*62.+sin(vRest.x*9.)*.8))*smoothstep(.45,.55,vRest.y)*smoothstep(.62,.5,vRest.x)*.8);' : '')); }; mat.customProgramCacheKey = () => 'tint' + kind + (o.gris ? 'g' : '') + (o.stripes ? 's' : ''); }
+    const mat = o.tint ? skinMaterial(this.spec.fs, A.motif, o) : A.mat, furMat = o.tint ? furMaterial(this.spec.fs, A.motif, o) : A.furMat;
     this.mesh = new THREE.SkinnedMesh(o.antlers === false ? A.plain : A.full, mat);
     this.mesh.bind(this.skel, new THREE.Matrix4()); this.mesh.castShadow = true; this.mesh.receiveShadow = true; this.mesh.frustumCulled = false;
     this.mesh.bindMode = 'detached'; this.mesh.bindMatrixInverse.identity();
     this.root.add(this.mesh);
-    this.fur = new THREE.SkinnedMesh(A.fur, A.furMat); this.fur.bind(this.skel, new THREE.Matrix4()); this.fur.bindMode = 'detached'; this.fur.bindMatrixInverse.identity(); this.fur.frustumCulled = false; this.fur.receiveShadow = true;
+    this.fur = new THREE.SkinnedMesh(A.fur, furMat); this.fur.bind(this.skel, new THREE.Matrix4()); this.fur.bindMode = 'detached'; this.fur.bindMatrixInverse.identity(); this.fur.frustumCulled = false; this.fur.receiveShadow = true;
     this.fur.visible = !!o.fur; this.root.add(this.fur);
     // Le maillage suit les os en coordonnées monde : sa propre matrice reste neutre.
     for (const m of [this.mesh, this.fur]) { m.matrixAutoUpdate = false; m.matrixWorldAutoUpdate = false; m.matrixWorld.identity(); }
